@@ -8,6 +8,7 @@
 > 🏢 **[사내 설치 안내](docs/사내_설치_안내.md)** — 데스크톱 프로그램 설치 · 첫 실행 · 백업 위치 · 여러 명이 쓸 때 · 문제 해결
 > 🗄 **[PostgreSQL로 운영하기](docs/PostgreSQL_사내서버.md)** — 사내 IT 서버 정식 설치 · SQLite에서 옮기기(`copydb`) · 백업 · 복원
 > ✅ **[업무 규칙](docs/업무_규칙.md)** — 서버가 저장 전에 확인하는 규칙 목록 · 알림만(`warn`) / 거부(`enforce`) 설정
+> 📊 **[관계형 표](docs/관계형_표.md)** — 협력사 · 부품 · 불량 · NCR · 입고 표와 PPM 보기(SQL 집계 · 연동용) · `python -m qis check`
 > 🖥 **[데스크톱 프로그램 (맥 QIS.app · 윈도우 QIS.exe)](docs/데스크톱_프로그램.md)** — 파이썬 설치 없이 더블클릭으로 실행 · 이 PC만 / 사내망 / Tailscale (Releases에서 받기)
 
 - **사내망 전용**: 데이터는 서버 PC의 DB 파일 하나(`data/qis.db`)와 첨부 폴더에만 있고, 외부 인터넷 서비스와 연결하지 않습니다.
@@ -165,7 +166,8 @@ python -m qis set host 127.0.0.1         설정 바꾸기 (이 예: 이 PC 안�
 
 - DB 관련 코드는 `qis/db/`에만 있습니다.
   - `base.py`: 공통 기능과 SQL 작성 규칙
-  - `sqlite.py`: SQLite 구현 (기본)
+  - `sqlite.py`: SQLite 구현 (기본) · `postgres.py`: PostgreSQL 구현
+  - `schema2.py`: 관계형 표 정의 (두 DB 공통) — 갱신은 `qis/relational.py`
   - `__init__.py`: `db_url` 설정으로 구현을 고르는 `open_db`
 - 다른 모듈(store · auth · files · backup · app)은 `open_db(cfg)`로 받은 DB의 공통 기능만 씁니다.
 - `tests/test_db.py`가 `qis/db/` 밖에 SQLite 전용 문법(`INSERT OR REPLACE`, `json_extract`, `lastrowid`, `PRAGMA` 등)이 들어오면 실패시킵니다. 그래서 PostgreSQL 구현을 추가할 때 다른 파일은 고칠 필요가 없습니다.

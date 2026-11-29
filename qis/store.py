@@ -18,6 +18,7 @@ import re
 
 from . import rules
 from .db import DB, now
+from .relational import Relational
 
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs")
 DOCS = ("settings", "bom")              # coll='doc' 인 단일 문서
@@ -96,6 +97,8 @@ class Store:
     def __init__(self, db: DB, cfg):
         self.db = db
         self.cfg = cfg
+        self.rel = Relational(db)
+        self.rel.ensure()   # 관계형 표가 아직 없거나 열 구성이 바뀌었으면 기록에서 다시 만듦
 
     # ---- 읽기 ----
     def boot(self):
@@ -253,6 +256,7 @@ class Store:
                          ON CONFLICT(coll,id) DO UPDATE SET rev=excluded.rev, seq=excluded.seq, data=excluded.data,
                          deleted=0, updated_at=excluded.updated_at, updated_by=excluded.updated_by""",
                       (coll, rid, rev, seq, data, t, user["name"]))
+        self.rel.apply(c, coll, rid, result if result is not None else cur, rev, result is None, t)
         detail = {"changes": d if not (coll == "doc" and rid == "bom") else
                   {"rows": [len((cur or {}).get("rows") or []), len((result or {}).get("rows") or [])]}}
         if merged:
@@ -346,6 +350,7 @@ class Store:
                 c.execute("UPDATE records SET deleted=1, rev=rev+1, seq=?, updated_at=?, updated_by=? WHERE coll=? AND id=?",
                           (self.db.next_seq(c), t, user["name"], r["coll"], r["id"]))
                 cnt[r["coll"]] = cnt.get(r["coll"], 0) + 1
+            self.rel.rebuild(c)
             self.db.audit(c, user=user, action="reset", label="모든 기록 비우기", detail=cnt, ip=ip)
         return cnt
 
@@ -379,6 +384,7 @@ class Store:
             put("doc", "settings", backup["settings"])
             if isinstance(backup.get("bom"), dict):
                 put("doc", "bom", backup["bom"])
+            self.rel.rebuild(c)
             self.db.audit(c, user=user, action="import", label="QIS 백업 가져오기", detail=cnt, ip=ip)
         return cnt
 

@@ -7,6 +7,7 @@
 · 기록 · 이전 버전 · 변경 이력 · 사용자(비밀번호 포함) · 첨부 목록 · 변경 순번을 번호까지 그대로 옮긴다
 · 로그인 세션은 옮기지 않는다 (옮긴 뒤 모두 다시 로그인)
 · 첨부 파일 내용은 DB가 아니라 data/files 폴더에 있으므로 옮길 것이 없다 (같은 데이터 폴더를 계속 씀)
+· 관계형 표(협력사 · 부품 · 불량 · NCR · 입고)는 옮기지 않는다 — 대상 DB에서 기록으로부터 다시 만든다
 · 전부 옮기거나 하나도 옮기지 않는다 (한 묶음). 끝나면 표마다 건수를 원본과 비교한다
 """
 from __future__ import annotations
@@ -22,7 +23,7 @@ TABLES = (
     ("files", "id,name,mime,size,kind,created_at,created_by,deleted,deleted_at,deleted_by", "id"),
 )
 MUST_BE_EMPTY = ("users", "records", "record_versions", "audit", "files")
-SKIP_META = {"schema"}   # 스키마 번호는 대상 DB 것 유지
+SKIP_META = {"schema", "rel"}   # 스키마 번호는 대상 DB 것 유지. 관계형 표는 옮기지 않고 대상에서 다시 만듦
 BATCH = 500
 
 
@@ -61,6 +62,8 @@ def copy_db(src: Database, dst: Database, progress=None) -> dict:
         for r in src.q("SELECT k,v FROM meta"):
             if r["k"] not in SKIP_META:
                 c.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (r["k"], r["v"]))
+        # 관계형 표(협력사 · 부품 · 불량 …)는 records 에서 다시 만들면 되므로 옮기지 않음 → 다음에 켤 때 다시 만들게 표시
+        c.execute("INSERT INTO meta(k,v) VALUES('rel','') ON CONFLICT(k) DO UPDATE SET v=excluded.v")
         got = {t: c.execute(f"SELECT COUNT(*) n FROM {t}").fetchone()["n"] for t, _, _ in TABLES}
         if got != want:   # 예외 → 묶음 전체 취소
             raise CopyError(f"옮긴 건수가 원본과 다릅니다 — 원본 {want} · 대상 {got}. 옮기는 동안 원본 서버를 멈췄는지 확인하세요")

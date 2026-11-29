@@ -7,6 +7,7 @@
   python -m qis adduser   사용자 추가
   python -m qis resetpw   비밀번호 초기화 (관리자 비밀번호를 잊었을 때)
   python -m qis copydb 대상_db_url   지금 DB를 다른 빈 DB로 옮기기 (예: SQLite → PostgreSQL, 서버를 멈춘 뒤)
+  python -m qis check     관계형 표 점검: 기록(원본)과 같은지 · 끊긴 연결 (--rebuild 로 다시 만들기)
   python -m qis set 항목 값   설정 바꾸기 (예: set host 127.0.0.1 — 이 PC 안에서만 받기, Tailscale 개인 사용)
 
 데이터 폴더는 --data 또는 환경변수 QIS_DATA_DIR (기본: 실행 위치의 data)
@@ -89,6 +90,9 @@ def _main(argv=None):
     p = sub.add_parser("copydb", help="지금 DB를 다른 빈 DB로 옮기기 (서버를 멈춘 뒤)")
     p.add_argument("target", help="대상 db_url — postgresql://사용자:비밀번호@서버:5432/DB이름 또는 sqlite:///경로/qis.db")
     p.add_argument("--switch", action="store_true", help="옮긴 뒤 qis.json 의 db_url 을 대상으로 바꿈")
+    p = sub.add_parser("check", help="관계형 표 점검")
+    p.add_argument("--rebuild", action="store_true", help="표를 기록에서 전부 다시 만듦")
+    p.add_argument("--json", action="store_true", help="결과를 JSON 으로 출력")
     p = sub.add_parser("resetpw", help="비밀번호 초기화")
     p.add_argument("username")
     p.add_argument("--password")
@@ -209,6 +213,27 @@ def _main(argv=None):
                       "사진 포함 백업이나 사진·첨부 폴더로 채우세요")
         print("가져왔습니다:", ", ".join(f"{k} {v}" for k, v in cnt.items()))
         return 0
+
+    if a.cmd == "check":
+        if a.rebuild:
+            with db.tx() as c:
+                cnt = store.rel.rebuild(c)
+            print("다시 만들었습니다:", ", ".join(f"{k} {v}" for k, v in cnt.items()))
+        r = store.rel.check()
+        if a.json:
+            print(json.dumps(r, ensure_ascii=False, indent=2))
+            return 0 if r["ok"] else 1
+        print("표별 건수 (지운 것 제외):", ", ".join(f"{k} {v}" for k, v in r["counts"].items()))
+        print("기록(원본)과 표:", "같음" if r["ok"] else "다름 — " + ", ".join(r["diff"]) + "  → python -m qis check --rebuild")
+        if any(r["unknown_part_no"].values()):
+            print("부품 목록에 없는 품번을 쓴 줄:", ", ".join(f"{k} {v}" for k, v in r["unknown_part_no"].items() if v))
+        print(f"끊긴 연결: {len(r['broken'])}건")
+        for b in r["broken"][:50]:
+            print(f"  {b['table']} {b['id']} → {b['link']} {b['value']} (없음)" if not b["link"].startswith("지운")
+                  else f"  {b['table']} {b['id']} → {b['link']} {b['value']}")
+        if len(r["broken"]) > 50:
+            print(f"  … 외 {len(r['broken']) - 50}건 (--json 으로 전체 보기)")
+        return 0 if r["ok"] else 1
 
     if a.cmd == "backup":
         info = Backup(db, store, cfg).run("manual")

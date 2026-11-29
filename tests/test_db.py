@@ -60,7 +60,7 @@ def test_new_db_and_ready(tmp_path):
     assert not db_ready(c)
     db = open_db(c)
     assert isinstance(db, SqliteDB) and db_ready(c)
-    assert db.schema_version() == 1 and db.seq() == 0 and db.get_meta("created")
+    assert db.schema_version() == 2 and db.seq() == 0 and db.get_meta("created")
     db.close()
 
 
@@ -75,7 +75,7 @@ def test_opens_db_made_by_first_version(tmp_path):
     con.commit()
     con.close()
     db = open_db(c)
-    assert db.seq() == 42 and db.schema_version() == 1 and db.get_meta("created") == "2026-10-30T00:00:00.000Z"
+    assert db.seq() == 42 and db.schema_version() == 2 and db.get_meta("created") == "2026-10-30T00:00:00.000Z"
     r = db.q1(f"SELECT rev, {db.json_text('data', 'no')} AS no FROM records WHERE id='d1'")
     assert r["rev"] == 3 and r["no"] == "X"
     with db.tx() as t:

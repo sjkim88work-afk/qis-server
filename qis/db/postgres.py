@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .base import Database
+from .schema2 import SCHEMA_2
 
 LOCK_KEY = 0x514953   # 'QIS' — 쓰기 묶음 · 스키마 변경 때 잡는 DB 잠금 번호
 
@@ -121,7 +122,7 @@ class _Tx:
 class PostgresDB(Database):
     kind = "postgresql"
     backup_suffix = ".dump"
-    MIGRATIONS = {1: SCHEMA_1}
+    MIGRATIONS = {1: SCHEMA_1, 2: SCHEMA_2}   # 2 = 관계형 표 (schema2.py, 두 DB 공통)
 
     def __init__(self, url: str):
         self.url = url
