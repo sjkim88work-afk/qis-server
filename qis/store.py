@@ -16,7 +16,9 @@ from __future__ import annotations
 import json
 import re
 
+from . import rules
 from .db import DB, now
+from .relational import Relational
 
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs")
 DOCS = ("settings", "bom")              # coll='doc' 인 단일 문서
@@ -95,6 +97,8 @@ class Store:
     def __init__(self, db: DB, cfg):
         self.db = db
         self.cfg = cfg
+        self.rel = Relational(db)
+        self.rel.ensure()   # 관계형 표가 아직 없거나 열 구성이 바뀌었으면 기록에서 다시 만듦
 
     # ---- 읽기 ----
     def boot(self):
@@ -131,8 +135,13 @@ class Store:
             raise Forbidden("기준정보(협력사 · 부품) 삭제는 관리자만 할 수 있습니다")
 
     # ---- 쓰기 ----
+    @property
+    def rules_mode(self) -> str:
+        m = getattr(self.cfg, "rules_mode", "warn")
+        return m if m in rules.MODES else "warn"
+
     def sync(self, user, since: int, changes: list, ip=None):
-        results, warns = [], []
+        results, warns, rule_warns = [], [], []
         with self.db.tx() as c:
             pulled = self.changes_since(c, since) if since is not None else []
             for ch in changes:
@@ -154,6 +163,10 @@ class Store:
             seq = self.db.seq()
         for r in results:
             r.pop("_no", None)
+            rule_warns += r.pop("_warn", [])
+        warns += rule_warns[:3]
+        if len(rule_warns) > 3:   # 엑셀로 한꺼번에 넣었을 때 알림이 쏟아지지 않게
+            warns.append(f"규칙 확인 알림이 {len(rule_warns) - 3}건 더 있습니다 — 관리 › 변경 이력에서 확인하세요")
         return {"seq": seq, "results": results, "pulled": pulled, "reload": pulled is None, "warnings": warns}
 
     def _reject(self, c, ch, code, msg):
@@ -222,6 +235,10 @@ class Store:
         if action == "update" and not d:
             return {"coll": coll, "id": rid, "ok": True, "rev": row["rev"],
                     **({"data": result, "merged": True} if merged else {})}
+        rule_codes, rule_warns, renumbered = [], [], False
+        if result is not None and coll != "doc" and self.rules_mode != "off":
+            result, rule_codes, rule_warns, renumbered = self._rules(c, coll, rid, None if cur_deleted else cur, result, action)
+            d = diff(cur if not cur_deleted else None, result)
         rev = (row["rev"] + 1) if row else 1
         seq = self.db.next_seq(c)
         t = now()
@@ -239,22 +256,81 @@ class Store:
                          ON CONFLICT(coll,id) DO UPDATE SET rev=excluded.rev, seq=excluded.seq, data=excluded.data,
                          deleted=0, updated_at=excluded.updated_at, updated_by=excluded.updated_by""",
                       (coll, rid, rev, seq, data, t, user["name"]))
+        self.rel.apply(c, coll, rid, result if result is not None else cur, rev, result is None, t)
         detail = {"changes": d if not (coll == "doc" and rid == "bom") else
                   {"rows": [len((cur or {}).get("rows") or []), len((result or {}).get("rows") or [])]}}
         if merged:
             detail["merged"] = True
         if conflicts:
             detail["conflicts"] = sorted(conflicts)
+        if rule_codes:
+            detail["rules"] = rule_codes   # 규칙에 맞지 않지만 저장한 건 (rules_mode=warn) · 서버가 번호를 바꾼 건
         self.db.audit(c, user=user, action=action, coll=coll, rec_id=rid,
                       label=label_of(coll, rid, result or cur), detail=detail, ip=ip)
         out = {"coll": coll, "id": rid, "ok": True, "rev": rev}
         if merged:
             out.update(data=result, merged=True, conflicts=sorted(conflicts))
+        if renumbered:
+            out["data"] = result           # 화면이 서버가 매긴 번호를 받아 가도록
+        if rule_warns:
+            out["_warn"] = rule_warns
         if result and coll in ("ncrs", "cases"):
             no = result.get("no" if coll == "ncrs" else "CaseNo")
             if no and (not cur or cur.get("no" if coll == "ncrs" else "CaseNo") != no):
                 out["_no"] = no
         return out
+
+    # ---- 업무 규칙 (qis/rules) ----
+    def _rules(self, c, coll, rid, cur, result, action):
+        """저장 직전 확인. (저장할 내용, 이력에 남길 규칙 번호, 화면 알림, 번호를 바꿨는지) 를 돌려준다.
+        enforce 에서 규칙에 맞지 않으면 ValueError → 그 한 건만 거부된다."""
+        enforce = self.rules_mode == "enforce"
+        codes, warns, renumbered = [], [], False
+        vs = rules.new_violations(coll, cur, result)
+        vs += self._duplicates(c, coll, rid, cur, result)
+        # 새 문서의 번호가 이미 쓰인 번호면 (두 사람이 동시에 발행) 서버가 다음 번호를 매김 — 거부하면 입력한 내용이 사라지므로
+        if enforce and action in ("create", "restore") and coll in rules.NUMBERED and any(v.code.endswith(".no.duplicate") for v in vs):
+            old = result.get("no")
+            st = c.execute("SELECT data FROM records WHERE coll='doc' AND id='settings' AND deleted=0").fetchone()
+            others = [json.loads(r["data"]) for r in c.execute(
+                "SELECT data FROM records WHERE coll=? AND deleted=0 AND id<>?", (coll, rid)).fetchall()]
+            no = rules.next_no(coll, json.loads(st["data"]) if st and st["data"] else {}, others,
+                               rules.docno.rec_day(coll, result) or None)
+            result = {**result, "no": no}
+            renumbered = True
+            codes.append(f"{coll[:-1]}.no.renumbered")
+            warns.append(f"{COLL_NAME[coll]} 번호 {old} 은(는) 다른 사용자가 먼저 썼습니다 — {no} (으)로 바꿔 저장했습니다")
+            vs = [v for v in vs if not v.code.endswith(".no.duplicate")]
+        if not vs:
+            return result, codes, warns, renumbered
+        if enforce:
+            raise ValueError(vs[0].message)
+        label = label_of(coll, rid, result)
+        for v in vs:
+            codes.append(v.code)
+            if not (coll in ("ncrs", "cases") and v.code.endswith(".no.duplicate")):   # 이 둘은 기존 '번호 중복' 알림이 따로 나감
+                warns.append(f"{COLL_NAME[coll]} {label}: {v.message} — 저장은 했습니다. 확인하세요")
+        return result, codes, warns, renumbered
+
+    # 같은 값이 둘이면 안 되는 항목: coll → (항목, 규칙 번호, 문장)
+    UNIQUE = {"ncrs": ("no", "ncr.no.duplicate", "NCR 번호 {} 은(는) 이미 사용 중입니다"),
+              "issues": ("no", "issue.no.duplicate", "이슈 번호 {} 은(는) 이미 사용 중입니다"),
+              "qrqcs": ("no", "qrqc.no.duplicate", "신속대응 번호 {} 은(는) 이미 사용 중입니다"),
+              "suppliers": ("name", "supplier.name.duplicate", "같은 이름의 협력사가 이미 있습니다 ({})"),
+              "parts": ("partNo", "part.partNo.duplicate", "같은 품번이 이미 있습니다 ({})")}
+
+    def _duplicates(self, c, coll, rid, cur, result):
+        """번호 · 이름 겹침 — 그 항목을 이번에 새로 넣었거나 바꿨을 때만 확인."""
+        u = self.UNIQUE.get(coll)
+        if not u:
+            return []
+        key, code, msg = u
+        val = result.get(key)
+        if not isinstance(val, str) or not val.strip() or (cur and cur.get(key) == val):
+            return []
+        n = c.execute(f"SELECT COUNT(*) n FROM records WHERE coll=? AND deleted=0 AND id<>? AND {self.db.json_text('data', key)}=?",
+                      (coll, rid, val)).fetchone()["n"]
+        return [rules.Violation(code, msg.format(val))] if n else []
 
     # ---- 가져오기 (기존 QIS 백업 JSON) ----
     def has_records(self) -> bool:
@@ -274,6 +350,7 @@ class Store:
                 c.execute("UPDATE records SET deleted=1, rev=rev+1, seq=?, updated_at=?, updated_by=? WHERE coll=? AND id=?",
                           (self.db.next_seq(c), t, user["name"], r["coll"], r["id"]))
                 cnt[r["coll"]] = cnt.get(r["coll"], 0) + 1
+            self.rel.rebuild(c)
             self.db.audit(c, user=user, action="reset", label="모든 기록 비우기", detail=cnt, ip=ip)
         return cnt
 
@@ -307,6 +384,7 @@ class Store:
             put("doc", "settings", backup["settings"])
             if isinstance(backup.get("bom"), dict):
                 put("doc", "bom", backup["bom"])
+            self.rel.rebuild(c)
             self.db.audit(c, user=user, action="import", label="QIS 백업 가져오기", detail=cnt, ip=ip)
         return cnt
 
@@ -333,7 +411,7 @@ class Store:
                 w.append(f"{col}=?")
                 a.append(v)
         if q:
-            w.append("(label LIKE ? OR detail LIKE ? OR name LIKE ?)")
+            w.append("(lower(label) LIKE lower(?) OR lower(detail) LIKE lower(?) OR lower(name) LIKE lower(?))")
             a += [f"%{q}%"] * 3
         if frm:
             w.append("ts>=?")

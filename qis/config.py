@@ -35,6 +35,8 @@ class Config:
     max_bom_mb: float = 60.0
     max_file_mb: float = 30.0      # 첨부 1개 최대 크기 (base64 포함)
     company: str = ""
+    # 업무 규칙 확인 (qis/rules) — warn: 저장하고 알림 · enforce: 맞지 않으면 거부, 겹친 새 문서번호는 서버가 다시 매김 · off
+    rules_mode: str = "warn"
     # 텔레그램 아침 요약 — 관리 화면 › 알림에서 설정 (토큰은 이 파일에만, 화면에는 내려보내지 않음)
     telegram_on: bool = False
     telegram_token: str = ""

@@ -2,7 +2,8 @@
 
   db_url 비움              → SQLite, 데이터 폴더의 qis.db (기본)
   sqlite:///경로/qis.db    → SQLite, 그 파일 (상대 경로는 데이터 폴더 기준)
-  postgresql://…           → PostgreSQL (2단계에서 추가 예정)
+  postgresql://사용자:비밀번호@서버:5432/DB이름 → PostgreSQL (사내 서버 정식 설치용, qis/db/postgres.py)
+                             비밀번호를 설정 파일에 두지 않으려면 환경변수 QIS_DB_URL 로 넘긴다
 
 다른 모듈은 open_db(cfg) 로 받은 Database 만 쓴다 (규칙은 base.py).
 """
@@ -39,8 +40,8 @@ def open_db(cfg) -> Database:
     kind, target = parse_db_url(cfg)
     if kind == "sqlite":
         return SqliteDB(target)
-    raise DBConfigError("PostgreSQL은 아직 지원하지 않습니다 (다음 단계에서 추가). "
-                        "지금은 qis.json 의 db_url 을 비워 두세요 — SQLite(qis.db)를 씁니다")
+    from .postgres import PostgresDB   # psycopg 는 PostgreSQL을 쓸 때만 필요
+    return PostgresDB(target)
 
 
 def db_ready(cfg) -> bool:
@@ -48,4 +49,9 @@ def db_ready(cfg) -> bool:
     kind, target = parse_db_url(cfg)
     if kind == "sqlite":
         return Path(target).exists()
-    return True   # 서버형 DB는 접속해 봐야 알 수 있으므로 시작 때 확인
+    from .postgres import PostgresDB   # 서버형 DB: 접속해서 사용자가 있는지 확인 (접속 오류는 DBConfigError 로 안내)
+    db = PostgresDB(target)
+    try:
+        return db.q1("SELECT COUNT(*) n FROM users")["n"] > 0
+    finally:
+        db.close()

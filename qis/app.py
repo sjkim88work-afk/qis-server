@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from . import __version__
+from .apikeys import ApiKeys
 from .auth import Auth, AuthError
 from .backup import Backup
 from .config import Config, load_config
@@ -20,6 +21,7 @@ from .files import Files
 from .routes import mount
 from .routes.deps import COOKIE, in_window  # noqa: F401  (COOKIE 는 바깥에서 참조할 수 있게 그대로 둠)
 from .routes.pages import WEB  # noqa: F401
+from .query import NotFound, Query
 from .store import Forbidden, Store
 from .telegram import Telegram
 
@@ -48,6 +50,7 @@ def create_app(cfg: Config | None = None, *, start_backup=True, desktop: dict | 
     app.state.cfg, app.state.db, app.state.auth, app.state.store, app.state.files, app.state.backup = \
         cfg, db, auth, store, files, backup
     app.state.desktop = desktop
+    app.state.query, app.state.apikeys = Query(db), ApiKeys(db)
     app.state.telegram = telegram
 
     if start_backup:
@@ -93,6 +96,10 @@ def create_app(cfg: Config | None = None, *, start_backup=True, desktop: dict | 
     @app.exception_handler(Forbidden)
     async def forb(request: Request, exc: Forbidden):
         return JSONResponse({"error": "forbidden", "message": str(exc)}, status_code=403)
+
+    @app.exception_handler(NotFound)
+    async def missing(request: Request, exc: NotFound):
+        return JSONResponse({"error": "not_found", "message": str(exc)}, status_code=404)
 
     @app.exception_handler(ValueError)
     async def bad(request: Request, exc: ValueError):

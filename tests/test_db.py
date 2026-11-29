@@ -1,11 +1,12 @@
 """DB 계층 시험: python -m pytest -q
 
-· db_url 해석 · 아직 없는 PostgreSQL 안내
+· db_url 해석 · PostgreSQL 패키지나 서버가 없을 때의 안내 (PostgreSQL 자체 시험은 test_postgres.py)
 · 1차 버전으로 만든 DB를 그대로 열 수 있는지 (데이터 · 순번 유지)
 · 아이디 대소문자 무시 (기존 동작 유지)
 · DB 전용 문법이 공통 코드에 다시 들어오지 않았는지 (나중에 PostgreSQL로 바꾸기 쉽게)
 """
 import ast
+import json
 import re
 import sqlite3
 from pathlib import Path
@@ -43,13 +44,13 @@ def test_parse_db_url(tmp_path):
         parse_db_url(c)
 
 
-def test_postgres_not_yet(tmp_path, capsys):
-    c = cfg_at(tmp_path, "postgresql://qis_app@localhost:5432/qis")
+def test_postgres_needs_driver_or_server(tmp_path, capsys):
+    """PostgreSQL 주소인데 패키지(psycopg)가 없거나 서버에 닿지 않으면 → 오류 대신 안내 문장."""
+    c = cfg_at(tmp_path, "postgresql://qis_app@127.0.0.1:1/qis?connect_timeout=2")
     with pytest.raises(DBConfigError, match="PostgreSQL"):
         open_db(c)
-    # 명령에서도 오류 대신 안내 문장으로 끝남
     c.data_dir.mkdir(parents=True)
-    (c.data_dir / "qis.json").write_text('{"db_url": "postgresql://qis_app@localhost/qis"}', encoding="utf-8")
+    (c.data_dir / "qis.json").write_text(json.dumps({"db_url": c.db_url}), encoding="utf-8")
     assert main(["--data", str(c.data_dir), "backup"]) == 1
     assert "DB 설정 오류" in capsys.readouterr().out
 
@@ -59,7 +60,7 @@ def test_new_db_and_ready(tmp_path):
     assert not db_ready(c)
     db = open_db(c)
     assert isinstance(db, SqliteDB) and db_ready(c)
-    assert db.schema_version() == 1 and db.seq() == 0 and db.get_meta("created")
+    assert db.schema_version() == 3 and db.seq() == 0 and db.get_meta("created")
     db.close()
 
 
@@ -74,7 +75,7 @@ def test_opens_db_made_by_first_version(tmp_path):
     con.commit()
     con.close()
     db = open_db(c)
-    assert db.seq() == 42 and db.schema_version() == 1 and db.get_meta("created") == "2026-10-30T00:00:00.000Z"
+    assert db.seq() == 42 and db.schema_version() == 3 and db.get_meta("created") == "2026-10-30T00:00:00.000Z"
     r = db.q1(f"SELECT rev, {db.json_text('data', 'no')} AS no FROM records WHERE id='d1'")
     assert r["rev"] == 3 and r["no"] == "X"
     with db.tx() as t:
@@ -121,7 +122,7 @@ def _without_module_docstring(text: str) -> str:
 def test_no_db_specific_sql_outside_implementation():
     bad = []
     for p in sorted((ROOT / "qis").rglob("*.py")):
-        if p.name == "sqlite.py" and p.parent.name == "db":
+        if p.name in ("sqlite.py", "postgres.py") and p.parent.name == "db":
             continue
         text = _without_module_docstring(p.read_text(encoding="utf-8"))
         for pat in FORBIDDEN:

@@ -6,6 +6,9 @@
   python -m qis backup    지금 백업
   python -m qis adduser   사용자 추가
   python -m qis resetpw   비밀번호 초기화 (관리자 비밀번호를 잊었을 때)
+  python -m qis copydb 대상_db_url   지금 DB를 다른 빈 DB로 옮기기 (예: SQLite → PostgreSQL, 서버를 멈춘 뒤)
+  python -m qis check     관계형 표 점검: 기록(원본)과 같은지 · 끊긴 연결 (--rebuild 로 다시 만들기)
+  python -m qis apikey add 이름 | list | revoke 이름표   연동용 열쇠 (/api/v1 조회 전용)
   python -m qis set 항목 값   설정 바꾸기 (예: set host 127.0.0.1 — 이 PC 안에서만 받기, Tailscale 개인 사용)
 
 데이터 폴더는 --data 또는 환경변수 QIS_DATA_DIR (기본: 실행 위치의 data)
@@ -85,6 +88,15 @@ def _main(argv=None):
     p = sub.add_parser("set", help="설정 바꾸기 (data/qis.json)")
     p.add_argument("key")
     p.add_argument("value")
+    p = sub.add_parser("copydb", help="지금 DB를 다른 빈 DB로 옮기기 (서버를 멈춘 뒤)")
+    p.add_argument("target", help="대상 db_url — postgresql://사용자:비밀번호@서버:5432/DB이름 또는 sqlite:///경로/qis.db")
+    p.add_argument("--switch", action="store_true", help="옮긴 뒤 qis.json 의 db_url 을 대상으로 바꿈")
+    p = sub.add_parser("check", help="관계형 표 점검")
+    p.add_argument("--rebuild", action="store_true", help="표를 기록에서 전부 다시 만듦")
+    p.add_argument("--json", action="store_true", help="결과를 JSON 으로 출력")
+    p = sub.add_parser("apikey", help="연동용 열쇠 (/api/v1 조회 전용)")
+    p.add_argument("action", choices=["add", "list", "revoke"])
+    p.add_argument("name", nargs="?", help="add: 열쇠 이름 (예: \"Power BI\") · revoke: 이름표 (list 의 첫 칸)")
     p = sub.add_parser("resetpw", help="비밀번호 초기화")
     p.add_argument("username")
     p.add_argument("--password")
@@ -172,6 +184,9 @@ def _main(argv=None):
         uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port, log_level="info", proxy_headers=False, **kw)
         return 0
 
+    if a.cmd == "copydb":
+        return _copydb(cfg, a)
+
     db = open_db(cfg)
     auth = Auth(db, cfg)
     store = Store(db, cfg)
@@ -203,6 +218,57 @@ def _main(argv=None):
         print("가져왔습니다:", ", ".join(f"{k} {v}" for k, v in cnt.items()))
         return 0
 
+    if a.cmd == "apikey":
+        from .apikeys import ApiKeys
+        ks = ApiKeys(db)
+        if a.action == "list":
+            rows = ks.list()
+            for k in rows:
+                state = "폐기 " + k["revoked_at"][:10] if k["revoked_at"] else "사용 중"
+                print(f"{k['id']}  {k['name']}  · 만든 날 {(k['created_at'] or '')[:10]} · 마지막 사용 {(k['last_used'] or '-')[:16]} · {state}")
+            if not rows:
+                print("열쇠가 없습니다 — python -m qis apikey add \"이름\"")
+            return 0
+        if not a.name:
+            print("이름을 주세요 — add: 열쇠 이름 · revoke: 이름표")
+            return 1
+        if a.action == "add":
+            try:
+                k = ks.create(a.name)
+            except ValueError as e:
+                print("오류:", e)
+                return 1
+            print(f"열쇠를 만들었습니다 — {k['name']} (이름표 {k['id']})")
+            print("  " + k["token"])
+            print("이 열쇠는 지금만 보입니다. 안전한 곳에 적어 두세요. 요청 헤더:  Authorization: Bearer <열쇠>")
+            return 0
+        if ks.revoke(a.name):
+            print("폐기했습니다 — 이 열쇠로는 더 이상 읽을 수 없습니다")
+            return 0
+        print("없는 이름표이거나 이미 폐기한 열쇠입니다 (python -m qis apikey list)")
+        return 1
+
+    if a.cmd == "check":
+        if a.rebuild:
+            with db.tx() as c:
+                cnt = store.rel.rebuild(c)
+            print("다시 만들었습니다:", ", ".join(f"{k} {v}" for k, v in cnt.items()))
+        r = store.rel.check()
+        if a.json:
+            print(json.dumps(r, ensure_ascii=False, indent=2))
+            return 0 if r["ok"] else 1
+        print("표별 건수 (지운 것 제외):", ", ".join(f"{k} {v}" for k, v in r["counts"].items()))
+        print("기록(원본)과 표:", "같음" if r["ok"] else "다름 — " + ", ".join(r["diff"]) + "  → python -m qis check --rebuild")
+        if any(r["unknown_part_no"].values()):
+            print("부품 목록에 없는 품번을 쓴 줄:", ", ".join(f"{k} {v}" for k, v in r["unknown_part_no"].items() if v))
+        print(f"끊긴 연결: {len(r['broken'])}건")
+        for b in r["broken"][:50]:
+            print(f"  {b['table']} {b['id']} → {b['link']} {b['value']} (없음)" if not b["link"].startswith("지운")
+                  else f"  {b['table']} {b['id']} → {b['link']} {b['value']}")
+        if len(r["broken"]) > 50:
+            print(f"  … 외 {len(r['broken']) - 50}건 (--json 으로 전체 보기)")
+        return 0 if r["ok"] else 1
+
     if a.cmd == "backup":
         info = Backup(db, store, cfg).run("manual")
         print("백업 완료:", info["dir"], info["db"], f"첨부 {info['files_copied']}개 복사")
@@ -229,6 +295,44 @@ def _main(argv=None):
             return 1
         print("초기화했습니다 — 다음 로그인 때 비밀번호를 바꾸게 됩니다")
         return 0
+    return 0
+
+
+def _copydb(cfg, a):
+    import copy
+    from .db import parse_db_url
+    from .db.copy import CopyError, copy_db
+    from .launcher import _is_qis
+    if not db_ready(cfg):
+        print("옮길 DB가 없습니다 — 데이터 폴더(--data)를 확인하세요")
+        return 1
+    if _is_qis(cfg) is True:
+        print("서버가 실행 중입니다 — 서버를 멈춘 뒤 다시 하세요 (옮기는 동안 바뀐 내용이 빠질 수 있습니다)")
+        return 1
+    tcfg = copy.copy(cfg)
+    tcfg.db_url = a.target
+    if parse_db_url(tcfg) == parse_db_url(cfg):
+        print("대상이 지금 DB와 같습니다")
+        return 1
+    src = open_db(cfg)
+    dst = open_db(tcfg)
+    print(f"원본: {src.describe()}\n대상: {dst.describe()}")
+    try:
+        got = copy_db(src, dst)
+    except CopyError as e:
+        print("옮기지 못했습니다:", e)
+        return 1
+    finally:
+        src.close()
+        dst.close()
+    print("옮겼습니다 (원본과 건수 일치):", ", ".join(f"{k} {v}" for k, v in got.items()))
+    if a.switch:
+        cfg.db_url = a.target
+        cfg.save()
+        print("qis.json 의 db_url 을 대상으로 바꿨습니다. 서버를 다시 시작하세요 — 모든 사용자는 다시 로그인합니다.")
+    else:
+        print("아직 설정은 바꾸지 않았습니다. 대상 DB를 쓰려면: python -m qis set db_url \"<대상 db_url>\"  (또는 환경변수 QIS_DB_URL)")
+    print("원본 DB는 그대로 있습니다 — 확인이 끝날 때까지 지우지 마세요.")
     return 0
 
 
