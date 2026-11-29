@@ -8,7 +8,7 @@ SQL 작성 규칙 (두 DB에서 똑같이 동작하도록)
   · 표준 문법만: INSERT … ON CONFLICT(…) DO UPDATE SET x=excluded.x, COUNT(*), JOIN, ORDER BY, LIMIT
   · 쓰지 않는 것: INSERT OR REPLACE, json_extract, COLLATE NOCASE 비교, lastrowid, PRAGMA
   · JSON 안의 값을 조건에 쓸 때는 db.json_text("data", "no") 로 만든 식을 넣는다
-  · 대소문자 무시 비교는 lower(col)=lower(?)
+  · 대소문자 무시 비교는 lower(col)=lower(?), 찾기는 lower(col) LIKE lower(?)  (LIKE 는 DB마다 대소문자 처리가 다름)
   · 새로 넣은 줄의 번호가 필요하면 db.insert_id(c, sql, args)
   · 테이블을 바꿀 때는 구현마다 MIGRATIONS 에 같은 번호로 하나씩 추가한다
 """
@@ -79,6 +79,9 @@ class Database(ABC):
 
     def checkpoint(self) -> None:
         """종료 전 정리 (SQLite: WAL 내용을 DB 파일에 합침). 서버형 DB는 할 일 없음."""
+
+    def after_copy(self) -> None:
+        """다른 DB의 내용을 번호까지 그대로 옮겨 넣은 뒤 정리 (PostgreSQL: 자동 번호 맞춤). 기본은 할 일 없음."""
 
     def schema_version(self) -> int:
         if not self._has_table("meta"):

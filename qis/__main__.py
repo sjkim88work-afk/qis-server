@@ -6,6 +6,7 @@
   python -m qis backup    지금 백업
   python -m qis adduser   사용자 추가
   python -m qis resetpw   비밀번호 초기화 (관리자 비밀번호를 잊었을 때)
+  python -m qis copydb 대상_db_url   지금 DB를 다른 빈 DB로 옮기기 (예: SQLite → PostgreSQL, 서버를 멈춘 뒤)
   python -m qis set 항목 값   설정 바꾸기 (예: set host 127.0.0.1 — 이 PC 안에서만 받기, Tailscale 개인 사용)
 
 데이터 폴더는 --data 또는 환경변수 QIS_DATA_DIR (기본: 실행 위치의 data)
@@ -85,6 +86,9 @@ def _main(argv=None):
     p = sub.add_parser("set", help="설정 바꾸기 (data/qis.json)")
     p.add_argument("key")
     p.add_argument("value")
+    p = sub.add_parser("copydb", help="지금 DB를 다른 빈 DB로 옮기기 (서버를 멈춘 뒤)")
+    p.add_argument("target", help="대상 db_url — postgresql://사용자:비밀번호@서버:5432/DB이름 또는 sqlite:///경로/qis.db")
+    p.add_argument("--switch", action="store_true", help="옮긴 뒤 qis.json 의 db_url 을 대상으로 바꿈")
     p = sub.add_parser("resetpw", help="비밀번호 초기화")
     p.add_argument("username")
     p.add_argument("--password")
@@ -172,6 +176,9 @@ def _main(argv=None):
         uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port, log_level="info", proxy_headers=False, **kw)
         return 0
 
+    if a.cmd == "copydb":
+        return _copydb(cfg, a)
+
     db = open_db(cfg)
     auth = Auth(db, cfg)
     store = Store(db, cfg)
@@ -229,6 +236,44 @@ def _main(argv=None):
             return 1
         print("초기화했습니다 — 다음 로그인 때 비밀번호를 바꾸게 됩니다")
         return 0
+    return 0
+
+
+def _copydb(cfg, a):
+    import copy
+    from .db import parse_db_url
+    from .db.copy import CopyError, copy_db
+    from .launcher import _is_qis
+    if not db_ready(cfg):
+        print("옮길 DB가 없습니다 — 데이터 폴더(--data)를 확인하세요")
+        return 1
+    if _is_qis(cfg) is True:
+        print("서버가 실행 중입니다 — 서버를 멈춘 뒤 다시 하세요 (옮기는 동안 바뀐 내용이 빠질 수 있습니다)")
+        return 1
+    tcfg = copy.copy(cfg)
+    tcfg.db_url = a.target
+    if parse_db_url(tcfg) == parse_db_url(cfg):
+        print("대상이 지금 DB와 같습니다")
+        return 1
+    src = open_db(cfg)
+    dst = open_db(tcfg)
+    print(f"원본: {src.describe()}\n대상: {dst.describe()}")
+    try:
+        got = copy_db(src, dst)
+    except CopyError as e:
+        print("옮기지 못했습니다:", e)
+        return 1
+    finally:
+        src.close()
+        dst.close()
+    print("옮겼습니다 (원본과 건수 일치):", ", ".join(f"{k} {v}" for k, v in got.items()))
+    if a.switch:
+        cfg.db_url = a.target
+        cfg.save()
+        print("qis.json 의 db_url 을 대상으로 바꿨습니다. 서버를 다시 시작하세요 — 모든 사용자는 다시 로그인합니다.")
+    else:
+        print("아직 설정은 바꾸지 않았습니다. 대상 DB를 쓰려면: python -m qis set db_url \"<대상 db_url>\"  (또는 환경변수 QIS_DB_URL)")
+    print("원본 DB는 그대로 있습니다 — 확인이 끝날 때까지 지우지 마세요.")
     return 0
 
 

@@ -223,7 +223,7 @@ def test_admin_reset_and_replace_import(env):
     boot = a.get("/api/boot").json()
     assert len([x for x in boot["records"] if x["coll"] == "defects"]) == 5          # 같은 id 로 되살아남 (중복 없음)
     assert all(x["rev"] >= 2 for x in boot["records"] if x["coll"] == "defects")
-    assert list((cfg.backup_path / "db").glob("qis_*_before_import.sqlite"))        # 바꾸기 전 자동 백업
+    assert list((cfg.backup_path / "db").glob("qis_*_before_import.*"))        # 바꾸기 전 자동 백업
     # 다른 사용자 화면은 변경 순번으로 바뀐 기록(되살아난 최종 상태)을 받음
     pulled = sync(k, [], since=seq).json()["pulled"]
     assert len(pulled) >= 5 and all(p["data"] for p in pulled)
@@ -231,7 +231,7 @@ def test_admin_reset_and_replace_import(env):
     assert a.post("/api/admin/reset", json={"confirm": "x"}, headers=H).status_code == 400
     r = a.post("/api/admin/reset", json={"confirm": "비우기"}, headers=H)
     assert r.status_code == 200 and r.json()["cleared"]["defects"] == 5 and r.json()["cleared"]["files"] == 1
-    assert r.json()["backup"].endswith("_before_reset.sqlite")
+    assert "_before_reset." in r.json()["backup"]
     assert a.get("/api/boot").json()["records"] == []
     assert a.get("/api/files/ids").json()["ids"] == []
     pulled = sync(k, [], since=k.get("/api/boot").json()["seq"] - 20).json()["pulled"]

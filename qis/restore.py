@@ -27,7 +27,8 @@ def _server_running(cfg) -> bool:
 def check(cfg, src: Path) -> dict:
     kind, _ = parse_db_url(cfg)
     if kind != "sqlite":
-        raise RestoreError("이 명령은 SQLite DB만 복원합니다")
+        raise RestoreError("이 명령은 SQLite DB만 복원합니다 — PostgreSQL은 서버를 멈춘 뒤 "
+                           "pg_restore --clean --if-exists --no-owner -d <DB 주소> backup/db/qis_….dump 로 복원하세요 (설치 가이드 참고)")
     src = Path(src)
     if not src.is_file():
         raise RestoreError(f"백업 파일이 없습니다: {src}")

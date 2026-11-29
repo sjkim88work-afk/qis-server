@@ -333,7 +333,7 @@ class Store:
                 w.append(f"{col}=?")
                 a.append(v)
         if q:
-            w.append("(label LIKE ? OR detail LIKE ? OR name LIKE ?)")
+            w.append("(lower(label) LIKE lower(?) OR lower(detail) LIKE lower(?) OR lower(name) LIKE lower(?))")
             a += [f"%{q}%"] * 3
         if frm:
             w.append("ts>=?")

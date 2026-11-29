@@ -15,6 +15,32 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt pytest httpx
       - run: python -m pytest -q
+  # PostgreSQL 구현 시험 + 기존 API 시험을 PostgreSQL에서 한 번 더
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: qis_app
+          POSTGRES_PASSWORD: qis_test_pw
+          POSTGRES_DB: qis_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U qis_app -d qis_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      QIS_TEST_PG_URL: postgresql://qis_app:qis_test_pw@localhost:5432/qis_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-postgres.txt pytest httpx
+      - run: python -m pytest -q tests/test_postgres.py tests/test_db.py
+      - run: python -m pytest -q tests/test_api.py tests/test_security.py tests/test_review_fixes.py tests/test_telegram.py
+        env:
+          QIS_TEST_ON_PG: "1"
   browser:
     runs-on: ubuntu-latest
     steps:
