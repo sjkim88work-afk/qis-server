@@ -4,7 +4,7 @@
   PostgreSQL → SQLite         : 되돌리거나 PC로 가져올 때
 
 · 원본은 바꾸지 않는다. 대상은 비어 있어야 한다 (사용자 · 기록 · 변경 이력이 하나도 없어야 함)
-· 기록 · 이전 버전 · 변경 이력 · 사용자(비밀번호 포함) · 첨부 목록 · 변경 순번을 번호까지 그대로 옮긴다
+· 기록 · 이전 버전 · 변경 이력 · 사용자(비밀번호 포함) · 첨부 목록 · 연동용 열쇠 · 변경 순번을 번호까지 그대로 옮긴다
 · 로그인 세션은 옮기지 않는다 (옮긴 뒤 모두 다시 로그인)
 · 첨부 파일 내용은 DB가 아니라 data/files 폴더에 있으므로 옮길 것이 없다 (같은 데이터 폴더를 계속 씀)
 · 관계형 표(협력사 · 부품 · 불량 · NCR · 입고)는 옮기지 않는다 — 대상 DB에서 기록으로부터 다시 만든다
@@ -21,8 +21,9 @@ TABLES = (
     ("record_versions", "coll,id,rev,data,saved_at,saved_by", "coll,id,rev"),
     ("audit", "id,ts,user_id,username,name,action,coll,rec_id,label,detail,ip", "id"),
     ("files", "id,name,mime,size,kind,created_at,created_by,deleted,deleted_at,deleted_by", "id"),
+    ("api_keys", "id,name,key_hash,created_at,created_by,last_used,revoked_at", "id"),
 )
-MUST_BE_EMPTY = ("users", "records", "record_versions", "audit", "files")
+MUST_BE_EMPTY = ("users", "records", "record_versions", "audit", "files", "api_keys")
 SKIP_META = {"schema", "rel"}   # 스키마 번호는 대상 DB 것 유지. 관계형 표는 옮기지 않고 대상에서 다시 만듦
 BATCH = 500
 

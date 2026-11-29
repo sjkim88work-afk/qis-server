@@ -8,6 +8,7 @@
   python -m qis resetpw   비밀번호 초기화 (관리자 비밀번호를 잊었을 때)
   python -m qis copydb 대상_db_url   지금 DB를 다른 빈 DB로 옮기기 (예: SQLite → PostgreSQL, 서버를 멈춘 뒤)
   python -m qis check     관계형 표 점검: 기록(원본)과 같은지 · 끊긴 연결 (--rebuild 로 다시 만들기)
+  python -m qis apikey add 이름 | list | revoke 이름표   연동용 열쇠 (/api/v1 조회 전용)
   python -m qis set 항목 값   설정 바꾸기 (예: set host 127.0.0.1 — 이 PC 안에서만 받기, Tailscale 개인 사용)
 
 데이터 폴더는 --data 또는 환경변수 QIS_DATA_DIR (기본: 실행 위치의 data)
@@ -93,6 +94,9 @@ def _main(argv=None):
     p = sub.add_parser("check", help="관계형 표 점검")
     p.add_argument("--rebuild", action="store_true", help="표를 기록에서 전부 다시 만듦")
     p.add_argument("--json", action="store_true", help="결과를 JSON 으로 출력")
+    p = sub.add_parser("apikey", help="연동용 열쇠 (/api/v1 조회 전용)")
+    p.add_argument("action", choices=["add", "list", "revoke"])
+    p.add_argument("name", nargs="?", help="add: 열쇠 이름 (예: \"Power BI\") · revoke: 이름표 (list 의 첫 칸)")
     p = sub.add_parser("resetpw", help="비밀번호 초기화")
     p.add_argument("username")
     p.add_argument("--password")
@@ -213,6 +217,36 @@ def _main(argv=None):
                       "사진 포함 백업이나 사진·첨부 폴더로 채우세요")
         print("가져왔습니다:", ", ".join(f"{k} {v}" for k, v in cnt.items()))
         return 0
+
+    if a.cmd == "apikey":
+        from .apikeys import ApiKeys
+        ks = ApiKeys(db)
+        if a.action == "list":
+            rows = ks.list()
+            for k in rows:
+                state = "폐기 " + k["revoked_at"][:10] if k["revoked_at"] else "사용 중"
+                print(f"{k['id']}  {k['name']}  · 만든 날 {(k['created_at'] or '')[:10]} · 마지막 사용 {(k['last_used'] or '-')[:16]} · {state}")
+            if not rows:
+                print("열쇠가 없습니다 — python -m qis apikey add \"이름\"")
+            return 0
+        if not a.name:
+            print("이름을 주세요 — add: 열쇠 이름 · revoke: 이름표")
+            return 1
+        if a.action == "add":
+            try:
+                k = ks.create(a.name)
+            except ValueError as e:
+                print("오류:", e)
+                return 1
+            print(f"열쇠를 만들었습니다 — {k['name']} (이름표 {k['id']})")
+            print("  " + k["token"])
+            print("이 열쇠는 지금만 보입니다. 안전한 곳에 적어 두세요. 요청 헤더:  Authorization: Bearer <열쇠>")
+            return 0
+        if ks.revoke(a.name):
+            print("폐기했습니다 — 이 열쇠로는 더 이상 읽을 수 없습니다")
+            return 0
+        print("없는 이름표이거나 이미 폐기한 열쇠입니다 (python -m qis apikey list)")
+        return 1
 
     if a.cmd == "check":
         if a.rebuild:

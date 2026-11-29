@@ -59,7 +59,7 @@ def consistent(st):
 
 def test_schema_and_empty(env):
     st, _, db, _ = env
-    assert db.schema_version() == 2 and db.get_meta("rel") == REL_VERSION
+    assert db.schema_version() == 3 and db.get_meta("rel") == REL_VERSION
     assert consistent(st)["counts"] == {"suppliers": 0, "parts": 0, "ncrs": 0, "defects": 0, "receipts": 0}
     assert db.q("SELECT * FROM v_supplier_month") == [] and db.q("SELECT * FROM v_ncr") == []
 
@@ -182,7 +182,7 @@ def test_first_version_db_gets_tables(tmp_path):
     con.commit()
     con.close()
     db = open_db(cfg)
-    assert db.schema_version() == 2 and db.get_meta("rel") is None
+    assert db.schema_version() == 3 and db.get_meta("rel") is None
     st = Store(db, cfg)
     assert db.get_meta("rel") == REL_VERSION and db.seq() == 3
     assert row(db, "defects", "d1")["supplier_id"] == "s1" and row(db, "defects", "d0")["deleted"] == 1

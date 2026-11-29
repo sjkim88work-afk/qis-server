@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .base import Database
 from .schema2 import SCHEMA_2
+from .schema3 import SCHEMA_3
 
 # 스키마 1 — 1차 버전의 테이블 그대로. 이후 변경은 2, 3 … 으로 추가 (postgres 쪽도 같은 번호로)
 SCHEMA_1 = """
@@ -78,7 +79,7 @@ CREATE TABLE IF NOT EXISTS files (
 class SqliteDB(Database):
     kind = "sqlite"
     backup_suffix = ".sqlite"
-    MIGRATIONS = {1: SCHEMA_1, 2: SCHEMA_2}   # 2 = 관계형 표 (schema2.py, 두 DB 공통)
+    MIGRATIONS = {1: SCHEMA_1, 2: SCHEMA_2, 3: SCHEMA_3}   # 2 = 관계형 표 · 3 = 연동용 열쇠 (두 DB 공통 SQL)
 
     def __init__(self, path: Path):
         self.path = Path(path)

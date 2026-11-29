@@ -43,13 +43,13 @@ def pg(tmp_path, pg_url):
 
 def test_new_db(pg):
     db, _ = pg
-    assert db.kind == "postgresql" and db.schema_version() == 2 and db.seq() == 0 and db.get_meta("created")
+    assert db.kind == "postgresql" and db.schema_version() == 3 and db.seq() == 0 and db.get_meta("created")
     assert "qis_test_pw" not in db.describe()          # 비밀번호는 표시하지 않음
     with db.tx() as c:
         assert db.next_seq(c) == 1
     assert db.seq() == 1
     db.migrate()                                       # 다시 실행해도 그대로
-    assert db.schema_version() == 2 and db.seq() == 1
+    assert db.schema_version() == 3 and db.seq() == 1
 
 
 def test_username_case_insensitive_and_ids(pg):
