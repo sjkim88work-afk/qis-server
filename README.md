@@ -7,6 +7,7 @@
 > 📱 **[Tailscale로 나만 쓰기](docs/Tailscale_개인사용.md)** — 회사 PC 서버를 내 휴대폰 · 노트북에서만 접속 (개인 사용)
 > 🏢 **[사내 설치 안내](docs/사내_설치_안내.md)** — 데스크톱 프로그램 설치 · 첫 실행 · 백업 위치 · 여러 명이 쓸 때 · 문제 해결
 > 🗄 **[PostgreSQL로 운영하기](docs/PostgreSQL_사내서버.md)** — 사내 IT 서버 정식 설치 · SQLite에서 옮기기(`copydb`) · 백업 · 복원
+> ✅ **[업무 규칙](docs/업무_규칙.md)** — 서버가 저장 전에 확인하는 규칙 목록 · 알림만(`warn`) / 거부(`enforce`) 설정
 > 🖥 **[데스크톱 프로그램 (맥 QIS.app · 윈도우 QIS.exe)](docs/데스크톱_프로그램.md)** — 파이썬 설치 없이 더블클릭으로 실행 · 이 PC만 / 사내망 / Tailscale (Releases에서 받기)
 
 - **사내망 전용**: 데이터는 서버 PC의 DB 파일 하나(`data/qis.db`)와 첨부 폴더에만 있고, 외부 인터넷 서비스와 연결하지 않습니다.
@@ -86,6 +87,7 @@ Python 3.11 이상만 설치돼 있으면, 폴더 맨 위의 파일 하나로 �
 |---|---|---|
 | `port` | 8080 | 접속 포트 |
 | `db_url` | (비움) | 비우면 SQLite(`data/qis.db`). `sqlite:///경로/qis.db`로 다른 파일 지정 가능. `postgresql://…`이면 PostgreSQL ([안내](docs/PostgreSQL_사내서버.md)) |
+| `rules_mode` | `warn` | 업무 규칙 확인 방식 — `warn`(저장하고 알림) · `enforce`(거부) · `off` ([안내](docs/업무_규칙.md)) |
 | `ssl_certfile` · `ssl_keyfile` | (비움) | 사내 인증서 파일 경로. 둘 다 넣으면 HTTPS로 실행됩니다 |
 | `backup_dir` | `data/backup` | 백업 폴더. 다른 PC · 네트워크 드라이브 권장 (예: `\\\\fileserver\\QIS백업`) |
 | `backup_keep` | 30 | 날짜별 DB 사본 보관 개수 |
