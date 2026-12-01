@@ -18,7 +18,7 @@ def run(c):
         order:[...q('header').children].map(e=>e.id).filter(Boolean).join(',')}}"""
     A.evaluate("()=>{mfDirty=false;closeModal(true);go('dash')}"); settle(A, 300)
     s1 = A.evaluate(NAVST)
-    ok(s1["side"] and s1["navW"] == 168 and s1["gh"] == "업무,분석,관리", f"창 1400px: 좌측 사이드바 · 묶음 머리글 ({s1['gh']})")
+    ok(s1["side"] and s1["navW"] == 168 and s1["gh"] == "이슈 관리,부적합 관리,정기검사 관리,분석,관리", f"창 1400px: 좌측 사이드바 · 묶음 머리글 ({s1['gh']})")
     ok(s1["outIn"] == "nav" and s1["out"] and s1["user"] and s1["inView"], "사이드바: 관리 단추는 사이드바 아래 칸 · 사용자 · 로그아웃 없음")
     A.set_viewport_size({"width": 1400, "height": 560}); settle(A, 300)
     s2 = A.evaluate(NAVST)
@@ -155,7 +155,7 @@ def run(c):
     # 메뉴 ‘진행 현황’: 대시보드 바로 아래 · 왼쪽 표는 건 · 협력사 · 지금 단계 · 기한 · 줄을 누르면 오른쪽에 전체 이력
     A.evaluate("()=>{state.pf=null;go('prog')}"); settle(A, 400)
     r = A.evaluate("""async()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms)),q=s=>document.querySelector(s),o={};
-      o.nav=[...document.querySelectorAll('#nav button')].map(b=>b.firstChild.textContent.trim()).slice(0,3).join('|');
+      o.nav=[...document.querySelectorAll('#nav button')].map(b=>b.firstChild.textContent.trim()).join('|');
       o.th=[...document.querySelectorAll('.pgl thead th')].map(x=>x.textContent).join('|');
       o.rows=document.querySelectorAll('.pgl tbody tr[onclick]').length;o.empty=!q('.pgr .pgh');
       const c=progCases().find(c=>c.kind==='ncr')||progCases()[0];progSel(c.kind,c.id);await wait(300);
@@ -166,7 +166,7 @@ def run(c):
         o.onlyNcr=[...document.querySelectorAll('.pgr tbody tr td:nth-child(2)')].every(t=>t.textContent==='NCR')}
       q('.pgr tbody a.lk').click();await wait(400);o.opened=q('#modal').classList.contains('on');mfDirty=false;closeModal(true);
       o.over=document.documentElement.scrollWidth-innerWidth;state.pf=null;go('dash');return o}""")
-    ok(r["nav"] == "대시보드|진행 현황|이슈" and r["th"] == "건|협력사|지금 단계|기한" and r["rows"] >= 1 and r["empty"], f"진행 현황: 메뉴는 대시보드 아래 · 표의 칸 ({r['th']})")
+    ok("대시보드|진행 현황" in r["nav"] and r["th"] == "건|협력사|지금 단계|기한" and r["rows"] >= 1 and r["empty"], f"진행 현황: 메뉴는 대시보드 아래 · 표의 칸 ({r['nav']} · {r['th']})")
     ok(r["sel"] == 1 and r["hth"] == "일자|구분|내용|출처|기록자" and r["hist"] >= 2 and "NCR" in r["flow"] and r.get("onlyNcr") and r["opened"] and r["over"] <= 0,
        f"진행 현황: 줄을 누르면 전체 이력 · 종류로 거름 · 출처를 누르면 창이 열림 (흐름 {r['flow']} · {r['hist']}줄 · {r['kinds']})")
 

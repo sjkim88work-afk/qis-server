@@ -22,7 +22,7 @@ function render() {
   }
 }
 function renderInner() {
-  if (!RO_TABS.includes(state.tab)) state.tab = 'dash'; // 권한에 없는 화면
+  if (!RO_TABS.includes(state.tab)) state.tab = 'home'; // 없는 화면
   try {
     czSyncAll();
   } catch (e) {}
@@ -46,7 +46,9 @@ function renderInner() {
                 ? issWaitN()
                 : k === 'qrqc'
                   ? qqRedN()
-                  : 0;
+                  : k === 'insp'
+                    ? inspLateN()
+                    : 0;
       const g = NAV_GRP[k] || navG,
         gh = g !== navG ? `<div class="gh">${g}</div>` : '';
       navG = g;
@@ -65,6 +67,8 @@ function renderInner() {
   $('#dlSources').innerHTML = db.settings.sources.map((o) => `<option value="${esc(o)}">`).join('');
   const f =
     {
+      home: renderHome,
+      insp: renderInsp,
       issue: renderIssue,
       qrqc: renderQrqc,
       case: czRender,
@@ -76,7 +80,7 @@ function renderInner() {
       copq: renderCopq,
       master: renderMaster,
       data: renderData,
-    }[state.tab] || ((state.tab = 'dash'), renderDash);
+    }[state.tab] || ((state.tab = 'home'), renderHome);
   $('#view').innerHTML = f();
   renderBrand();
   updateSaveInfo();

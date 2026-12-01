@@ -347,7 +347,10 @@ async function saveDefect(id) {
     if (rs.length && ['협력사', '공동'].includes(d.resp || '협력사') && !invOpen(d))
       offerAction(`${rs[0]} — NCR 발행 권고`, 'NCR 발행', () => ncrFromDefect(d.id));
   }
-  if (!id) issAfterDefect(d);
+  if (!id) {
+    issAfterDefect(d);
+    inspAfterDefect(d);
+  }
   return d.id;
 }
 const logPhotoIds = (logs) => (logs || []).flatMap((l) => [...(l.photos || []), ...(l.hist || []).flatMap((h) => h.photos || [])]);

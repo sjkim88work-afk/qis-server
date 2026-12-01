@@ -13,3 +13,4 @@ build/
 dist/
 *.spec.bak
 .DS_Store
+.claude/

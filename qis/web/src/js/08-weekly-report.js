@@ -23,7 +23,7 @@ function weekReport() {
   );
   const g = { A: 0, B: 0, C: 0 };
   ds.forEach((d) => g[sevOf(d).grade]++);
-  const kind = (c) => (c.kind === 'ncr' ? 'NCR' : c.kind === 'rca' ? 'RCA' : '불량');
+  const kind = (c) => progKind(c.kind);
   const tb = (h, rows, empty) =>
     rows.length
       ? `<table><tr>${h.map((x) => `<th>${x}</th>`).join('')}</tr>${rows

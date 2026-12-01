@@ -623,7 +623,8 @@ function editPart(id) {
     <label>단가<span style="display:flex;gap:6px"><input type="number" min="0" step="any" name="price" value="${esc(p.price)}" style="flex:1" oninput="partFxHint()"><select name="currency" style="width:auto" onchange="partFxHint()">${CURS.map(
       (c) => `<option value="${c}" ${curOf(p) === c ? 'selected' : ''}>${c}</option>`,
     ).join('')}</select></span><span id="partFx" class="muted" style="font-size:12px;font-weight:normal"></span></label>
-    <label>안전특성 (RCA 화면에 표시)<select name="safety">${czOptHTML(CZ_OPT.SafetyChar, p.safety || '해당없음')}</select></label></div>`,
+    <label>안전특성 (RCA 화면에 표시)<select name="safety">${czOptHTML(CZ_OPT.SafetyChar, p.safety || '해당없음')}</select></label>
+    <label>정기검사 주기 (개월) <span class="muted" style="font-weight:normal">비우면 대상 아님</span><input type="number" name="inspCycle" min="1" max="120" value="${esc(p.inspCycle || '')}"></label></div>`,
     [
       { label: '취소', fn: closeModal },
       {
@@ -642,6 +643,7 @@ function editPart(id) {
             return;
           }
           o.price = o.price === '' ? '' : num(o.price);
+          o.inspCycle = num(o.inspCycle) > 0 ? num(o.inspCycle) : '';
           if (o.currency === 'KRW') delete o.currency;
           let r;
           if (id) {

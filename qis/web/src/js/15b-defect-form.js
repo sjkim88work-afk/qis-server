@@ -1,7 +1,7 @@
 // ── 불량 — 등록 · 수정 창 (화면) ──
 function editDefect(id, copy, preset) {
   const S = db.settings;
-  if (!preset) issPend = null;
+  if (!preset) issPend = inspPend = null;
   let d = id
     ? { ...db.defects.find((x) => x.id === id) }
     : { date: today(), source: S.sources[0], resp: /수입/.test(S.sources[0]) ? '협력사' : '미정', owner: S.owners[0] || '' };
