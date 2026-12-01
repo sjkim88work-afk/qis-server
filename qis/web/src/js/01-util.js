@@ -1,5 +1,5 @@
 /* ================= 기본 유틸 ================= */
-const COLLS = ['suppliers', 'parts', 'defects', 'ncrs', 'receipts', 'reviews', 'cases', 'actions', 'issues', 'qrqcs'];
+const COLLS = ['suppliers', 'parts', 'defects', 'ncrs', 'receipts', 'reviews', 'cases', 'actions', 'issues', 'qrqcs', 'inspections'];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const nl = (s) => esc(s).replace(/\n/g, '<br>');
@@ -35,6 +35,16 @@ const addDays = (s, n) => {
   if (!s) return '';
   const d = new Date(s + 'T00:00:00');
   d.setDate(d.getDate() + Number(n));
+  return fmtD(d);
+};
+// n개월 뒤 (그 달에 같은 날이 없으면 말일 — 예: 1월 31일 + 1개월 = 2월 28일)
+const addMonths = (s, n) => {
+  if (!s) return '';
+  const d = new Date(s + 'T00:00:00'),
+    day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + Number(n));
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
   return fmtD(d);
 };
 const diffDays = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
@@ -251,6 +261,7 @@ function defaultDB() {
     actions: [],
     issues: [],
     qrqcs: [],
+    inspections: [],
     deleted: [],
     bom: { updatedAt: '', rows: [] },
   };

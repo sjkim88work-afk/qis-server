@@ -76,7 +76,7 @@ function renderDash() {
     supMap[s] = (supMap[s] || 0) + num(d.qty);
     typeMap[d.type || '(미지정)'] = (typeMap[d.type || '(미지정)'] || 0) + 1;
   });
-  const banner = '';
+  let banner = '';
   const li = (arr, fn) =>
     arr.length ? arr.slice(0, 8).map(fn).join('') + (arr.length > 8 ? `<li class="muted">외 ${arr.length - 8}건</li>` : '') : '';
   const own = (x) => !czOwns(x.n, 'ncr'),
@@ -84,6 +84,7 @@ function renderDash() {
   const actions =
     issDashItems() +
     qqDashItems() +
+    inspDashItems() +
     czDashItems() +
     li(
       open.filter((n) => !czOwns(n, 'ncr') && ncrStatus(n) === '미통보').sort((a, b) => (a.issueDate || '').localeCompare(b.issueDate || '')),

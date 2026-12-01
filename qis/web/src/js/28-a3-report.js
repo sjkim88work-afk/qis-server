@@ -340,6 +340,11 @@ async function a3Report(kind, id) {
 
 /* ---- 읽기 전용 사본 모드 ---- */
 const RO_FN = [
+  'saveInsp',
+  'delInsp',
+  'inspAddTarget',
+  'inspSaveTarget',
+  'inspToDefect',
   'saveDefect',
   'saveNcr',
   'saveInv',
@@ -383,7 +388,7 @@ const RO_FN = [
   'riCommit',
   'routeGo',
 ].filter((n) => typeof window[n] === 'function');
-const RO_RE = new RegExp('\\b(' + RO_FN.join('|') + ')\\(|\\b(edit(Defect|Ncr|Sup|Part))\\(\\)');
+const RO_RE = new RegExp('\\b(' + RO_FN.join('|') + ')\\(|\\b(edit(Defect|Ncr|Sup|Part|Insp))\\(\\)');
 const RO_ACT = new Set(['czNav', 'open', 'filtq', 'csv', 'tab', 'report', 'gotoTab', 'filt', 'actFilt']);
 function roSweep(root) {
   if (!RO || !root) return;

@@ -225,3 +225,19 @@ def test_qrqc_collection(env):
     assert photo_refs(res["data"]) == ["ph_q1"]
     # 백업 내보내기에 들어감
     assert [x["id"] for x in app.state.store.export()["qrqcs"]] == ["q1"]
+
+
+def test_inspection_collection(env):
+    """정기검사: 저장 · 목록 · 변경 이력 라벨 · 성적서 첨부 참조 · 내보내기"""
+    from qis.files import photo_refs
+
+    app, _ = env
+    c = client(app)
+    r = {"id": "i1", "partNo": "QP-10299", "date": "2026-11-20", "result": "불합격", "inspector": "김작성", "note": "치수 초과", "reportDocs": ["doc_i1"]}
+    res = sync(c, [{"coll": "inspections", "id": "i1", "rev": 0, "data": r}]).json()["results"][0]
+    assert res["ok"] and res["rev"] == 1
+    assert [x["id"] for x in c.get("/api/boot").json()["records"] if x["coll"] == "inspections"] == ["i1"]
+    items = c.get("/api/admin/audit?coll=inspections&id=i1").json()["items"]
+    assert items[0]["collName"] == "정기검사" and "QP-10299" in items[0]["label"] and "불합격" in items[0]["label"]
+    assert photo_refs(r) == ["doc_i1"]            # 성적서 첨부도 '쓰는 첨부'로 알아봄
+    assert [x["id"] for x in app.state.store.export()["inspections"]] == ["i1"]

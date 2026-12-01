@@ -17,13 +17,13 @@ from .db import DB, now
 from .files import has_body
 from .relational import Relational
 
-COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs")
+COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs", "inspections")
 DOCS = ("settings", "bom")              # coll='doc' 인 단일 문서
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 SKIP_DIFF = {"updatedAt", "_dirty"}
 
 COLL_NAME = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고",
-             "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "doc": "설정"}
+             "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "inspections": "정기검사", "doc": "설정"}
 
 
 def label_of(coll: str, rid: str, d: dict | None) -> str:
@@ -51,6 +51,8 @@ def label_of(coll: str, rid: str, d: dict | None) -> str:
         return g("no", "title")
     if coll == "qrqcs":
         return g("no", "part")
+    if coll == "inspections":
+        return g("date", "partNo", "result")
     return rid
 
 

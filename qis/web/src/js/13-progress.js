@@ -119,6 +119,27 @@ function progCases0(all) {
           flags: {},
         });
       });
+  // 정기검사: 예정일이 가까운 · 지난 · 불합격 부품만 (정상 주기 안의 부품은 올리지 않음)
+  inspTargets().forEach((p) => {
+    const st = inspState(p);
+    if (st === 'ok') return;
+    const l = inspLast(p);
+    C.push({
+      kind: 'insp',
+      obj: p,
+      id: p.id,
+      title: inspPartLabel(p),
+      sub: `주기 ${num(p.inspCycle)}개월 · ${l ? `최근 ${l.date} ${l.result}` : '검사 기록 없음'}`,
+      sup: supName(p.supplierId),
+      grade: '',
+      status: `정기검사 ${INSP_ST[st][1]}`,
+      owner: (l && l.inspector) || '',
+      last: (l && l.date) || '',
+      lastM: null,
+      next: inspNext(p),
+      flags: {},
+    });
+  });
   C.forEach((c) => {
     c.stale = c.last ? diffDays(c.last, today()) : 999;
     c.late = lateInfo(c.kind, c.obj);
@@ -154,6 +175,10 @@ function lateInfo(kind, o) {
     czActs(o)
       .filter((a) => !['완료', '취소'].includes(a.ActionStatus))
       .forEach((a) => add('조치 · ' + (a.Title || a.Category || ''), a.DueDate));
+  } else if (kind === 'insp') {
+    const st = inspState(o);
+    if (st === 'late') add('정기검사', inspDue(o));
+    else if (st === 'ng') add('재검사 (불합격)', inspLast(o).date);
   }
   return L.sort((a, b) => b.n - a.n);
 }
@@ -164,7 +189,8 @@ const lateBadge = (L) =>
       )}">지연 D+${L[0].n}${L.length > 1 ? ` · ${L.length}건` : ''}</span>`
     : '';
 const lateTxt = (L) => L.map((x) => `${x.l} ${x.d} (D+${x.n})`).join(' · ');
-const openCase = (kind, id) => (kind === 'ncr' ? editNcr(id) : kind === 'rca' ? czOpenCase(id) : openLog(id));
+const openCase = (kind, id) =>
+  kind === 'ncr' ? editNcr(id) : kind === 'rca' ? czOpenCase(id) : kind === 'insp' ? inspHistory((db.parts.find((p) => p.id === id) || {}).partNo) : openLog(id);
 const nxBadge = (dt) => {
   if (!dt) return '<span class="bg mut">일자 미정</span>';
   const x = diffDays(today(), dt);
@@ -176,6 +202,7 @@ const staleBadge = (n) =>
 const progName = (c) => {
   const o = c.obj;
   if (c.kind === 'rca') return o.Title || o.CaseNo;
+  if (c.kind === 'insp') return inspPartLabel(o);
   if (c.kind === 'ncr') {
     // 제목에 부품 이름이 이미 들어 있으면 한 번만 보임 (예: ‘이물 - SPRING CONTROL 1’)
     const pn = o.partName || o.partNo || '',
@@ -184,14 +211,19 @@ const progName = (c) => {
   }
   return `${o.partName || o.partNo || o.fgName || '(부품 미정)'} ${o.type || ''}`.trim();
 };
-const progKind = (k) => (k === 'ncr' ? 'NCR' : k === 'rca' ? 'RCA' : '불량');
+const progKind = (k) => (k === 'ncr' ? 'NCR' : k === 'rca' ? 'RCA' : k === 'insp' ? '정기검사' : '불량');
 // 한 건에 묶인 기록: 이슈 · 불량들 · NCR · RCA
 function progBundle(kind, id) {
   let rca = null,
     ncr = null,
-    defs = [];
+    defs = [],
+    insps = [];
   const D = (ids) => (ids || []).map((i) => db.defects.find((d) => d.id === i)).filter(Boolean);
-  if (kind === 'rca') {
+  if (kind === 'insp') {
+    const p = db.parts.find((x) => x.id === id);
+    insps = p ? inspOf(p.partNo) : [];
+    defs = D(insps.map((r) => r.defectId));
+  } else if (kind === 'rca') {
     rca = (db.cases || []).find((x) => x.id === id) || null;
     if (rca) {
       ncr = czNcr(rca);
@@ -211,7 +243,7 @@ function progBundle(kind, id) {
   if (ncr) D(ncr.defectIds).forEach((d) => defs.includes(d) || defs.push(d));
   if (!rca && defs.length) rca = defs.map(defCase).find(Boolean) || null;
   const iss = defs.map((d) => d.issueId && issById(d.issueId)).find(Boolean) || null;
-  return { rca, ncr, defs, iss };
+  return { rca, ncr, defs, iss, insps };
 }
 // 전체 이력 줄: {date, time, kind(이슈|불량|FAR|NCR|RCA), text, src, open, by, auto, att}
 function progEvents(B) {
@@ -233,6 +265,9 @@ function progEvents(B) {
           }),
         );
   if (B.iss) man(B.iss.logs, '이슈', B.iss.no, `issOpen('${B.iss.id}')`);
+  (B.insps || []).forEach((r) =>
+    E.push({ date: r.date, time: '', kind: '정기검사', text: `${r.result}${r.inspector ? ' · ' + r.inspector : ''}${r.note ? ' — ' + r.note : ''}`, src: '정기검사', open: `inspHistory(${jsq(r.partNo)})`, by: '', auto: false, att: (r.reportDocs || []).length }),
+  );
   B.defs.forEach((d) => {
     const src = `불량 ${String(d.date || '').slice(5)}`,
       open = `openLog('${d.id}')`;
@@ -459,10 +494,11 @@ function renderProg() {
       doneAll ? doneAll.length : '',
       "state.pf.done=!state.pf.done;state.pf.late='';state.pf.stale='';state.pf.sel=null",
     )}
-    <select onchange="state.pf.kind=this.value;render()"><option value="">RCA + NCR + 불량</option>
+    <select onchange="state.pf.kind=this.value;render()"><option value="">RCA + NCR + 불량 + 정기검사</option>
       <option value="rca" ${f.kind === 'rca' ? 'selected' : ''}>RCA만</option>
       <option value="ncr" ${f.kind === 'ncr' ? 'selected' : ''}>NCR만</option>
-      <option value="defect" ${f.kind === 'defect' ? 'selected' : ''}>불량만 (NCR 없음)</option></select>
+      <option value="defect" ${f.kind === 'defect' ? 'selected' : ''}>불량만 (NCR 없음)</option>
+      <option value="insp" ${f.kind === 'insp' ? 'selected' : ''}>정기검사만</option></select>
     <select onchange="state.pf.sup=this.value;render()">${supOpts(f.sup, '전체 협력사')}</select>
     <select onchange="state.pf.owner=this.value;render()"><option value="">전체 담당</option>${owners
       .map((o) => `<option ${o === f.owner ? 'selected' : ''}>${esc(o)}</option>`)
@@ -571,7 +607,7 @@ function todoCard(it) {
       C.length
         ? `<span class="muted cnt">미종결 — RCA ${C.filter((c) => c.kind === 'rca').length} · NCR ${C.filter((c) => c.kind === 'ncr').length} · 불량 ${
             C.filter((c) => c.kind === 'defect').length
-          }</span>`
+          }${C.some((c) => c.kind === 'insp') ? ` · 정기검사 ${C.filter((c) => c.kind === 'insp').length}` : ''}</span>`
         : ''
     }<span class="sp"></span>${
       hid || all
