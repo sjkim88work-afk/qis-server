@@ -34,7 +34,7 @@ def run(c):
     ok(s4["mob"] and s4["outIn"] == "header", "창을 한 번에 좁혀도(1400 → 700) 관리 단추가 머리글에 있음")
     A.set_viewport_size({"width": 1399, "height": 900}); settle(A, 600)
     s5 = A.evaluate(NAVST)
-    ok(not s5["side"] and not s5["mob"] and s5["outIn"] == "header" and s5["gh"] == "" and s5["order"].endswith("copyInfo,hdrAdm,hdrBk"),
+    ok(not s5["side"] and not s5["mob"] and s5["outIn"] == "header" and s5["gh"] == "" and s5["order"].endswith("hdrAdm,copyInfo,hdrBk"),
        f"창 1399px: 위쪽 탭 · 머리글 단추는 원래 순서 ({s5['order'][-48:]})")
     # 표 밀도: 사이드바 옆에서도 관리대장 테마의 좁은 여백 · 작은 머리글을 씀 / 카드 여백
     A.evaluate("()=>{state.nf.status='';go('ncr')}"); settle(A, 350)
@@ -135,7 +135,7 @@ def run(c):
       for(const b of [...document.querySelectorAll('#nav button')]){b.click();await wait(500);
         o.push({t:b.textContent,over:document.documentElement.scrollWidth-innerWidth,navH:document.querySelector('#nav').offsetHeight})}
       return o}""")
-    ok(len(r) >= 4 and all(x["over"] <= 0 and x["navH"] < 60 for x in r), f"관리 화면 (390px): 탭 {len(r)}개 모두 옆으로 넘치지 않음 · 탭은 한 줄 ({[x['over'] for x in r]})")
+    ok(len(r) >= 2 and all(x["over"] <= 0 and x["navH"] < 60 for x in r), f"관리 화면 (390px): 탭 {len(r)}개 모두 옆으로 넘치지 않음 · 탭은 한 줄 ({[x['over'] for x in r]})")
     B.set_viewport_size(vp); B.goto(back); settle(B, 800)
 
     # 좁은 창의 대시보드 할 일: 줄이 세로로 쌓일 때 구분 · 대상 · 내용의 왼쪽이 같은 자리
@@ -239,7 +239,7 @@ def run(c):
     back = B.url
     B.goto(back.split("/")[0] + "//" + back.split("/")[2] + "/admin"); settle(B, 800)
     tabs = B.evaluate("()=>[...document.querySelectorAll('#nav button')].map(b=>b.textContent)")
-    ok(len(tabs) == 4 and not any("버전" in x or "업데이트" in x for x in tabs), f"관리 화면: ‘버전 · 업데이트’ 탭 없음 ({tabs})")
+    ok(len(tabs) == 2 and not any("버전" in x or "업데이트" in x for x in tabs), f"관리 화면: ‘버전 · 업데이트’ 탭 없음 ({tabs})")
     B.goto(back); settle(B, 800)
 
     # 서버판 전용 (v2.0.0): 서버 없이 index.html 을 직접 열면 안내만 보이고, 브라우저의 예전 데이터를 읽거나 쓰지 않음

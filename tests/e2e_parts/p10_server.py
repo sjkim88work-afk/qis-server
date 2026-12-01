@@ -123,6 +123,8 @@ def run(c):
     A.evaluate("()=>{db.settings.sevA=4;save()}"); settle(A, 1200)
     B.evaluate("srvSync()"); settle(B, 600)
     ok(B.evaluate("db.settings.sevA") == 4, "설정 변경 → 다른 창 반영")
+    A.evaluate("()=>{db.settings.sevA=12;save()}"); settle(A, 1200)        # 등급 기준은 뒤의 시험이 쓰므로 되돌림
+    B.evaluate("srvSync()"); settle(B, 600); C.evaluate("srvSync()"); settle(C, 600)
     A.evaluate("()=>{db.suppliers.find(s=>s.id==='s1').addr='평택';touch(db.suppliers.find(s=>s.id==='s1'));save()}"); settle(A, 1000)
     B.evaluate("srvSync()"); settle(B, 600)
     ok(B.evaluate("db.suppliers.find(s=>s.id==='s1').addr") == "평택", "협력사 정보 수정 → 다른 창 반영")
