@@ -27,12 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15          # Apple Silicon (arm64) · macos-14 는 2026-11-02 퇴역
-            name: mac
-          - os: windows-latest
-            name: windows
-    if: matrix.name != 'mac' || github.event_name != 'pull_request'
+        # 맥은 macos-15 (Apple Silicon arm64 · macos-14 는 2026-11-02 퇴역). 잡 if 에서는 matrix 를 못 쓰므로 여기서 PR 이면 맥을 뺌
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","name":"windows"}]' || '[{"os":"macos-15","name":"mac"},{"os":"windows-latest","name":"windows"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     permissions:
