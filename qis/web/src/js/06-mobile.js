@@ -609,12 +609,12 @@ const APP_VER = SRV && SRV.server ? String(SRV.server) : APP_VER_FILE;
 function renderBrand() {
   const S = db.settings,
     tab = (TABS.find((t) => t[0] === state.tab) || [])[1] || '';
-  $('#brand').innerHTML = S.logo ? `<img class="brandlogo" src="${S.logo}" alt="로고">` : '';
+  $('#brand').innerHTML = S.logo ? `<img class="brandlogo" src="${esc(S.logo)}" alt="로고">` : '';
   $('#appTitle').innerHTML = `${esc(
     S.company ? S.company + ' 품질관리' : 'QIS',
   )} <span style="font:600 11px/1 var(--f-mono,monospace);color:var(--sub);vertical-align:middle">ver ${APP_VER}</span>`;
   document.title = (RO ? '[읽기 전용] ' : '') + (S.company ? S.company + ' 품질관리' : 'QIS'); // 설치 앱 창 제목: ‘QIS - 회사 품질관리’
-  $('#printHead').innerHTML = `${S.logo ? `<img src="${S.logo}" alt="">` : ''}<div class="t"><b>${esc(S.company || '품질관리')} — ${esc(tab)}${
+  $('#printHead').innerHTML = `${S.logo ? `<img src="${esc(S.logo)}" alt="">` : ''}<div class="t"><b>${esc(S.company || '품질관리')} — ${esc(tab)}${
     state.tab === 'dash' ? ' (' + esc(state.dashMonth) + ')' : ''
   }</b><span>${esc(S.dept)}</span></div><div class="d">출력일 ${today()}</div>`;
 }
@@ -622,7 +622,7 @@ function logoHead() {
   const S = db.settings;
   return S.logo || S.company
     ? `<div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0B4F4D;padding-bottom:8px;margin-bottom:12px">${
-        S.logo ? `<img src="${S.logo}" style="max-height:44px;max-width:180px;object-fit:contain">` : ''
+        S.logo ? `<img src="${esc(S.logo)}" style="max-height:44px;max-width:180px;object-fit:contain">` : ''
       }<div style="flex:1"><b style="font-size:15px">${esc(S.company)}</b><br><span style="font-size:11px;color:#555">${esc(S.dept)}</span></div>
         <div style="font-size:11px;color:#555">출력일 ${today()}</div></div>`
     : '';

@@ -68,9 +68,17 @@ def create_app(cfg: Config | None = None, *, start_backup=True, desktop: dict | 
     # ---- 공통: 보안 헤더 · 위조 요청 차단 ----
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+        path = request.url.path
+        if path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
             if request.headers.get("x-qis") != "1":
                 return JSONResponse({"error": "csrf", "message": "잘못된 요청입니다"}, status_code=403)
+            # 요청 크기 제한 — 본문을 다 읽기 전에 거절 (메모리 고갈 방지). 길이 없는 요청(chunked)은 받지 않음
+            cl = request.headers.get("content-length")
+            if cl is None and request.headers.get("transfer-encoding"):
+                return JSONResponse({"error": "length_required", "message": "요청 크기를 알 수 없습니다"}, status_code=411)
+            lim = 16 * 1024 if path == "/api/login" else None if path == "/api/admin/import" else cfg.max_request_mb * 1048576
+            if cl and lim and int(cl) > lim:
+                return JSONResponse({"error": "too_large", "message": "요청이 너무 큽니다 — 나누어 저장하세요"}, status_code=413)
         resp = await call_next(request)
         h = resp.headers
         h["Content-Security-Policy"] = CSP_DESKTOP if desktop and in_window(request) else CSP
