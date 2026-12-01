@@ -9,7 +9,6 @@ SQL 작성 규칙 (두 DB에서 똑같이 동작하도록)
   · 쓰지 않는 것: INSERT OR REPLACE, json_extract, COLLATE NOCASE 비교, lastrowid, PRAGMA
   · JSON 안의 값을 조건에 쓸 때는 db.json_text("data", "no") 로 만든 식을 넣는다
   · 대소문자 무시 비교는 lower(col)=lower(?), 찾기는 lower(col) LIKE lower(?)  (LIKE 는 DB마다 대소문자 처리가 다름)
-  · 새로 넣은 줄의 번호가 필요하면 db.insert_id(c, sql, args)
   · 테이블을 바꿀 때는 구현마다 MIGRATIONS 에 같은 번호로 하나씩 추가한다
 """
 from __future__ import annotations
@@ -37,7 +36,7 @@ class Database(ABC):
     def tx(self) -> Iterator:
         """쓰기 묶음: 전부 저장되거나 전부 취소. 넘겨주는 c 는 c.execute(sql, args) 를 지원.
 
-        묶음은 한 번에 하나씩만 실행된다 (변경 순번 seq 가 확정 순서와 같아야 동기화가 빠짐없이 됨)."""
+        묶음은 한 번에 하나씩만 실행된다 (변경 순번 seq 가 확정 순서와 같아야 다른 창이 빠짐없이 받아감)."""
 
     @abstractmethod
     def q(self, sql: str, args=()) -> list:
@@ -54,10 +53,6 @@ class Database(ABC):
     @abstractmethod
     def json_text(self, col: str, key: str) -> str:
         """JSON 열 col 안의 key 값을 문자열로 꺼내는 SQL 식."""
-
-    @abstractmethod
-    def insert_id(self, c, sql: str, args=()) -> int:
-        """INSERT 를 실행하고 새 줄의 자동 번호(id)를 돌려준다."""
 
     @abstractmethod
     def backup_to(self, dest: Path) -> None:
@@ -109,7 +104,7 @@ class Database(ABC):
         self.x("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, v))
 
     def next_seq(self, c) -> int:
-        """서버 전체 변경 순번 +1. tx() 안에서 호출."""
+        """전체 변경 순번 +1. tx() 안에서 호출."""
         s = int(c.execute("SELECT v FROM meta WHERE k='seq'").fetchone()["v"]) + 1
         c.execute("UPDATE meta SET v=? WHERE k='seq'", (str(s),))
         return s
@@ -117,8 +112,14 @@ class Database(ABC):
     def seq(self) -> int:
         return int(self.get_meta("seq") or 0)
 
-    def audit(self, c, *, user=None, action: str, coll=None, rec_id=None, label=None, detail=None, ip=None):
+    def audit(self, c, *, user=None, action: str, coll=None, rec_id=None, label=None, detail=None):
         c.execute(
-            "INSERT INTO audit(ts,user_id,username,name,action,coll,rec_id,label,detail,ip) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO audit(ts,user_id,username,name,action,coll,rec_id,label,detail) VALUES(?,?,?,?,?,?,?,?,?)",
             (now(), user["id"] if user else None, user["username"] if user else None, user["name"] if user else None,
-             action, coll, rec_id, label, json.dumps(detail, ensure_ascii=False) if detail is not None else None, ip))
+             action, coll, rec_id, label, json.dumps(detail, ensure_ascii=False) if detail is not None else None))
+
+
+def check_ident(s: str) -> None:
+    """SQL 식에 그대로 넣는 이름은 영문 · 숫자 · _ 만 허용."""
+    if not s.replace("_", "").isalnum() or not s.isascii():
+        raise ValueError(f"허용되지 않는 이름: {s!r}")

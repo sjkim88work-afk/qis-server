@@ -1,6 +1,6 @@
 """DB 옮기기 — 지금 DB의 내용을 다른 (빈) DB로 그대로 복사.  python -m qis copydb <대상 db_url>
 
-  SQLite(qis.db) → PostgreSQL : 사내 서버에 정식 설치할 때
+  SQLite(qis.db) → PostgreSQL : DB 를 별도 PostgreSQL 에 둘 때
   PostgreSQL → SQLite         : 되돌리거나 PC로 가져올 때
 
 · 원본은 바꾸지 않는다. 대상은 비어 있어야 한다 (사용자 · 기록 · 변경 이력이 하나도 없어야 함)

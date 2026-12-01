@@ -1,7 +1,7 @@
 /* ================= 2026-11 디자인 리뉴얼 — 회사 색(#007A78) · 좌측 사이드바 =================
    위의 관리대장 테마(20) 위에 덮어쓰는 층. 토큰(:root)과 화면 전용(@media screen) 규칙만 바꿈.
-   휴대폰 규칙(30)보다 앞에 둠 — 휴대폰 화면 · 좁은 화면의 보정은 지금처럼 맨 뒤에서 이김.
-   디자인 시스템 패치에서 고친 곳은 ‘보정’ 이라고 적음 */
+   디자인 시스템 패치에서 고친 곳은 ‘보정’ 이라고 적음.
+   `body:not(.mob)` 는 옛 휴대폰 화면의 흔적 — 항상 참, 우선순위 때문에 남겨 둠 */
 :root{--bg:#F4F6F9;--card:#fff;--ink:#1D2433;--sub:#5B6577;--line:#E3E7EE;--line2:#EEF1F5;--pri:#007A78;--pri-d:#005F5D;--pri2:#E3F3F2;--pri-ring:#B5DEDC;
   --ok:#157A4B;--okb:#E3F4EA;--warn:#9A5B00;--warnb:#FDF1DC;--bad:#B9321F;--badb:#FBE7E4;--mut:#EEF1F5;--th:#3D4659;--ctl:#D5DBE5;
   --nav:#0B4F4D;--nav-ink:#D2E8E6;--nav-sub:#9FCBC8;--nav-gh:#9FCBC8;--ctl-h:38px}   /* 보정 — --nav-gh: #7FB3AF 는 사이드바 위에서 대비 4.0:1 → #9FCBC8 (5.3:1) */
@@ -78,9 +78,7 @@
   body:not(.mob)>header{grid-row:1}
   body:not(.mob)>.roBar{grid-row:2}
   body:not(.mob)>#alertBar{grid-row:3}
-  body:not(.mob)>#recon{grid-row:4}
   body:not(.mob)>main{grid-row:5;width:100%;box-sizing:border-box;padding:22px 28px 40px;max-width:1440px}
-  body:not(.mob)>#mswitch{grid-row:6}
   body:not(.mob) header h1::before{display:none}
   body:not(.mob) nav .gh{display:block;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;color:var(--nav-gh);padding:14px 12px 6px}
   body:not(.mob) nav button{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:42px;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--nav-ink);font-size:var(--fs-md);font-weight:500;text-align:left;white-space:normal;line-height:1.3}

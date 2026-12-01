@@ -130,19 +130,19 @@ def _users(db, cfg):
     return {"admin": ensure_local_user(db, "관리자"), "kim": _user(db, "kim", "김작성"), "lee": _user(db, "lee", "이조회")}
 
 
-def test_store_sync_merge_and_history(pg):
+def test_store_sync_last_write_wins_and_history(pg):
     db, cfg = pg
     us = _users(db, cfg)
     st = Store(db, cfg)
     r = st.sync(us["kim"], 0, [{"coll": "defects", "id": "d1", "rev": 0, "data": {"date": "2026-11-01", "partNo": "P-1", "qty": 3}}])
     assert r["results"][0]["ok"] and r["results"][0]["rev"] == 1
     base = {"date": "2026-11-01", "partNo": "P-1", "qty": 3}
-    st.sync(us["admin"], r["seq"], [{"coll": "defects", "id": "d1", "rev": 1, "base": base, "data": {**base, "qty": 5}}])
-    # 김작성은 예전 버전(rev 1)을 보고 다른 항목을 고침 → 두 변경이 모두 남음
-    r3 = st.sync(us["kim"], r["seq"], [{"coll": "defects", "id": "d1", "rev": 1, "base": base, "data": {**base, "memo": "Abc 확인"}}])
-    assert r3["results"][0]["ok"]
+    st.sync(us["admin"], r["seq"], [{"coll": "defects", "id": "d1", "rev": 1, "data": {**base, "qty": 5}}])
+    # 다른 창이 예전 버전(rev 1)을 보고 고침 → 나중 저장이 이김
+    r3 = st.sync(us["kim"], r["seq"], [{"coll": "defects", "id": "d1", "rev": 1, "data": {**base, "memo": "Abc 확인"}}])
+    assert r3["results"][0]["ok"] and "merged" not in r3["results"][0]
     cur = json.loads(db.q1("SELECT data FROM records WHERE coll='defects' AND id='d1'")["data"])
-    assert cur["qty"] == 5 and cur["memo"] == "Abc 확인"
+    assert cur["qty"] == 3 and cur["memo"] == "Abc 확인"
     # NCR 번호 중복 알림 (JSON 안의 값을 조건에 씀)
     st.sync(us["kim"], 0, [{"coll": "ncrs", "id": "n1", "rev": 0, "data": {"no": "NCR-1", "title": "가"}}])
     w = st.sync(us["admin"], 0, [{"coll": "ncrs", "id": "n2", "rev": 0, "data": {"no": "NCR-1", "title": "나"}}])["warnings"]

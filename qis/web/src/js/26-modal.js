@@ -114,7 +114,6 @@ async function doUndo() {
   try {
     if (s.ph.length) {
       await photoPut(s.ph);
-      photoStr = null;
     }
   } catch (e) {
     toast('사진 복원 실패: ' + e.message);

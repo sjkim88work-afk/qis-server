@@ -99,8 +99,7 @@ def test_localhost_only_and_no_login(solo):
     assert st == 200 and url.rstrip("/") == r.base_url and 'id="qisServer"' in body and '"name": "김선중"' in body
     assert get(op, r.base_url + "/api/boot")[0] == 200
     assert get(op, r.base_url + "/login")[0] == 404
-    boot = json.loads(get(op, r.base_url + "/api/boot")[1])
-    assert boot["user"] == {"id": boot["user"]["id"], "username": "local", "name": "김선중", "role": "admin"}
+    assert "records" in json.loads(get(op, r.base_url + "/api/boot")[1])
 
 
 def test_stop_cleans_up(data):
@@ -356,7 +355,7 @@ def test_windows_data_dir_is_local(tmp_path, monkeypatch):
     assert p == (tmp_path / "Local" / "QIS").resolve() and (p / "qis.db").exists()
 
 
-# ---------------------------------------------------------------- 사내 서버 모드: 창 닫기 전 경고
+# ---------------------------------------------------------------- 창 닫기 전 경고 (저장 안 된 내용만 묻는다)
 def _wait_destroyed(w, n=60):
     import time
     for _ in range(n):

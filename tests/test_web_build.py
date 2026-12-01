@@ -45,8 +45,6 @@ def test_sidebar_breakpoint_is_the_same_in_css_and_js():
     assert re.search(r"@media screen and \(min-width:%spx\)\{\s*body:not\(\.mob\)\{display:grid" % bp, css), bp
     lows = set(re.findall(r"@media screen and \(min-width:(\d+)px\)", css))
     assert lows == {bp}, lows      # 사이드바 관련 구간은 모두 같은 값에서 시작
-    names = sorted(p.name for p in (src / "css").glob("*.css"))
-    assert names.index("25-renewal.css") < names.index("30-mobile.css")      # 휴대폰 규칙이 맨 뒤에서 이김
 
 
 def test_js_source_lines_stay_readable():

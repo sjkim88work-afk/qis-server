@@ -79,41 +79,17 @@ function cbOpen(inp) {
       .join('') ||
     `<div class="ci" style="cursor:default;color:var(--sub)">${all.length ? '일치하는 부품이 없습니다 — 입력한 번호로 그대로 저장됩니다' : '등록된 부품이 없습니다 (기준정보에서 등록)'}</div>`;
   $('#cbxF').textContent = all.length
-    ? `${all.length}개 중 ${L.length}개${L.length > 300 ? ' (300개까지 표시 — 더 입력해서 좁히세요)' : ''}${cbMob() ? ' · 눌러서 선택' : ' · ↑↓ 이동 · Enter 선택 · Esc 닫기'}`
+    ? `${all.length}개 중 ${L.length}개${L.length > 300 ? ' (300개까지 표시 — 더 입력해서 좁히세요)' : ''} · ↑↓ 이동 · Enter 선택 · Esc 닫기`
     : '';
-  if (cbMob() && inp !== cbo._last) {
-    cbo._last = inp;
-    setTimeout(() => {
-      if (cbo.inp === inp) {
-        inp.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        setTimeout(cbPos, 350);
-      }
-    }, 50);
-  }
   cbPos();
   $('#cbx').classList.add('on');
   const a = $('#cbxL .ci.ac');
   if (a) a.scrollIntoView({ block: 'nearest' });
 }
-const cbMob = () => document.body.classList.contains('mob');
 function cbPos() {
   if (!cbo.inp) return;
   const r = cbo.inp.getBoundingClientRect(),
-    b = $('#cbx'),
-    vv = window.visualViewport,
-    vh = vv ? vv.height : window.innerHeight;
-  if (cbMob()) {
-    // 휴대폰: 입력칸 바로 아래, 화면 자판 위까지만 (visualViewport = 자판을 뺀 보이는 영역)
-    const top = r.bottom + 2,
-      room = vh + (vv ? vv.offsetTop : 0) - top - 8;
-    b.style.left = r.left + 'px';
-    b.style.width = r.width + 'px';
-    b.style.bottom = '';
-    b.style.top = top + 'px';
-    $('#cbxL').style.maxHeight = Math.max(150, Math.min(360, room - 30)) + 'px';
-    return;
-  }
-  $('#cbxL').style.maxHeight = '';
+    b = $('#cbx');
   const below = window.innerHeight - r.bottom;
   b.style.left = r.left + 'px';
   b.style.width = Math.max(r.width, 320) + 'px';
@@ -128,7 +104,6 @@ function cbPos() {
 function cbClose() {
   $('#cbx').classList.remove('on');
   cbo.inp = null;
-  cbo._last = null;
 }
 function cbPick(i) {
   const x = cbo.items[i],
@@ -138,9 +113,8 @@ function cbPick(i) {
   cbClose();
   inp.dispatchEvent(new Event('input', { bubbles: true }));
   inp.dispatchEvent(new Event('change', { bubbles: true }));
-  if (cbMob()) inp.blur();
-  else inp.focus();
-} // 휴대폰은 고르면 자판을 닫음 (다시 focus 하면 목록이 또 열림)
+  inp.focus();
+}
 $('#cbx').addEventListener('mousedown', (e) => {
   e.preventDefault();
   const c = e.target.closest('.ci[data-i]');

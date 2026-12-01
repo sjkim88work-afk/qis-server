@@ -24,22 +24,20 @@ def run(c):
     B.evaluate("srvSync()"); settle(B, 800)
     ok(B.evaluate("db.defects.find(x=>x.id==='d1').qty") == 12, "A 수정 → B 화면에 반영")
 
-    # --- 2. 동시 수정 (다른 항목) → 둘 다 남음 ---
+    # --- 2 · 3. 두 창이 같은 기록을 고침 → 합치지 않고 나중 저장이 이김 (안내 없음) ---
     A.evaluate("()=>{clearInterval();const d=db.defects.find(x=>x.id==='d2');d.lot='LOT-A';touch(d)}")
     B.evaluate("()=>{const d=db.defects.find(x=>x.id==='d2');d.disposition='폐기';touch(d)}")
     A.evaluate("srvSync()"); settle(A, 600)
     B.evaluate("srvSync()"); settle(B, 600)
     A.evaluate("srvSync()"); settle(A, 600)
     a2, b2 = A.evaluate("db.defects.find(x=>x.id==='d2')"), B.evaluate("db.defects.find(x=>x.id==='d2')")
-    ok(a2["lot"] == "LOT-A" and a2["disposition"] == "폐기" and b2["lot"] == "LOT-A" and b2["disposition"] == "폐기",
-       "동시 수정(다른 항목): 두 사람 변경 모두 반영")
-
-    # --- 3. 같은 항목 동시 수정 → 나중 저장 + 안내 ---
+    ok(a2.get("disposition") == "폐기" and b2.get("disposition") == "폐기" and not a2.get("lot") and not b2.get("lot"),
+       "같은 기록을 두 창이 고침: 나중 저장(B)이 이기고 A 창도 그 값을 받음")
+    ok("먼저 고쳤습니다" not in B.inner_text("#toast") and "다른 사용자" not in B.inner_text("#toast"), "동시 수정 안내 없음")
     A.evaluate("()=>{const d=db.defects.find(x=>x.id==='d3');d.qty=30;touch(d)}")
     B.evaluate("()=>{const d=db.defects.find(x=>x.id==='d3');d.qty=40;touch(d)}")
     A.evaluate("srvSync()"); settle(A, 600)
     B.evaluate("srvSync()"); settle(B, 700)
-    ok("먼저 고쳤습니다" in B.inner_text("#toast"), "같은 항목 동시 수정 안내: " + B.inner_text("#toast"))
     A.evaluate("srvSync()"); settle(A, 600)
     ok(A.evaluate("db.defects.find(x=>x.id==='d3').qty") == 40, "같은 항목은 나중 저장 값으로 통일")
 

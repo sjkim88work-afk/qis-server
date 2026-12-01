@@ -19,10 +19,6 @@ def _pc_name() -> str:
         return "사용자"
 
 
-def public_user(u) -> dict:
-    return {"id": u["id"], "username": u["username"], "name": u["name"], "role": "admin"}
-
-
 def ensure_local_user(db: DB, name: str | None = None) -> dict:
     """로컬 사용자 행을 돌려준다. 없으면 만들고, name 이 주어지면 이름을 바꾼다."""
     name = (name or "").strip()

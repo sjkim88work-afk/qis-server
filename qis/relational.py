@@ -3,7 +3,7 @@
 표 · 열 · 보기(view)의 정의는 qis/db/schema2.py.
   apply(c, coll, rid, data, rev, deleted, at)   기록 한 건 반영 (Store 가 저장 직후 호출)
   rebuild(c)                                    표를 비우고 records 에서 전부 다시 만듦
-  ensure()                                      서버를 켤 때: 표가 아직 안 만들어졌거나 열 구성(REL_VERSION)이 바뀌었으면 rebuild
+  ensure()                                      시작할 때: 표가 아직 안 만들어졌거나 열 구성(REL_VERSION)이 바뀌었으면 rebuild
   check()                                       원본과 표가 같은지 · 연결이 끊긴 곳이 있는지 (python -m qis check)
 
 연결(*_id)은 저장 순서와 상관없이 맞춰진다: 불량이 먼저 오고 협력사가 나중에 오면, 협력사가 올 때 그 불량의 supplier_id 가 채워진다.

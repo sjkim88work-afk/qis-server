@@ -1,5 +1,4 @@
 /* ================= 기본 유틸 ================= */
-const KEY = 'personalQMS_v1';
 const COLLS = ['suppliers', 'parts', 'defects', 'ncrs', 'receipts', 'reviews', 'cases', 'actions', 'issues', 'qrqcs'];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -167,7 +166,7 @@ const D8 = [
 
 function defaultDB() {
   return {
-    meta: { version: 1, created: now(), saved: null, lastBackup: null },
+    meta: { version: 1, created: now() },
     settings: {
       defectTypes: [
         '치수',
@@ -197,8 +196,6 @@ function defaultDB() {
       rcaT1: 20,
       rcaT0: 10,
       verifyLots: 3,
-      backupDays: 7,
-      sqliteAuto: 1,
       shareNoMaster: 1,
       farDays: 5,
       ntfDays: 30,
@@ -212,8 +209,6 @@ function defaultDB() {
       photoQ: 80,
       ppmJoint: 1, // 공동 귀책 불량의 PPM 수량: 1 = 협력사 분담 비율만큼 · 0 = 전량
       photoOrig: 0, // 1 = 사진을 줄이지 않고 원본 그대로 저장
-      backupKeep: 30,
-      backupPhotos: 1,
       company: '',
       dept: '',
       logo: '',
@@ -471,7 +466,7 @@ function cLabel(c) {
   return `${c.name}${c.role ? ` (${c.role})` : ''}`;
 }
 let loadFailed = null;
-// 데이터: 서버판은 서버에서 받음 (bootData → srvBoot). 공유본은 파일 안의 데이터
+// 데이터: 프로그램에서 받음 (bootData → srvBoot). 공유본은 파일 안의 데이터
 function load() {
   if (!SHARE) return defaultDB();
   const d = { ...SHARE.db };
@@ -479,8 +474,4 @@ function load() {
   return migrate(d);
 }
 let db = load();
-/* ---- 데이터 원본 저장소 ----
-   브라우저 대용량 저장소(IndexedDB, 수백 MB)에 저장. 기본 저장소(localStorage)는 사이트당 약 5MB라
-   BOM · 입고 라인이 쌓이면 가득 차므로 옮김. 처음 열 때 기존 데이터를 자동으로 옮기고 확인 후 정리.
-   IndexedDB를 쓸 수 없는 환경에서만 예전 방식(localStorage)으로 동작. */
 let dataReady = !!SHARE;

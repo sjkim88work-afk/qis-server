@@ -16,12 +16,11 @@ import socket
 import sys
 import threading
 import time
-from datetime import datetime
 from pathlib import Path
 
 from ..auth import ensure_local_user
 from ..config import Config, load_config
-from ..db import now, open_db, parse_db_url
+from ..db import now, opened, parse_db_url
 
 log = logging.getLogger("qis.desktop")
 
@@ -196,11 +195,8 @@ class ServerRunner:
 # ---------------------------------------------------------------- 시작 준비 (창이 뜨기 전)
 def prepare(cfg: Config, name: str | None = None) -> dict:
     """DB 와 로컬 사용자를 준비 (DB 파일이 없으면 만듦). name 을 주면 담당자 이름을 바꾼다. 사용자 행을 돌려줌."""
-    db = open_db(cfg)
-    try:
+    with opened(cfg) as db:
         return ensure_local_user(db, name)
-    finally:
-        db.close()
 
 
 # ---------------------------------------------------------------- 저장 위치 (데이터 폴더 · 자동 백업 폴더)
@@ -420,17 +416,11 @@ def storage_info(cfg: Config, app=None) -> dict:
             "hour": cfg.backup_hour, "last": last}
 
 
-# ---------------------------------------------------------------- 가져오기 · 복원 (서버를 멈춘 상태에서)
-def _keep_dir(cfg: Config) -> Path:
-    return cfg.data_dir / f"restore_before_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-
-
+# ---------------------------------------------------------------- 가져오기 · 복원 (내장 서버를 멈춘 상태에서)
 def has_records(cfg: Config) -> bool:
-    db = open_db(cfg)
-    try:
-        return db.q1("SELECT COUNT(*) n FROM records")["n"] > 0
-    finally:
-        db.close()
+    from ..store import Store
+    with opened(cfg) as db:
+        return Store(db, cfg).has_records()
 
 
 def restore_backup_file(cfg: Config, src: Path) -> dict:
@@ -453,7 +443,7 @@ def import_server_folder(cfg: Config, folder: Path) -> dict:
 
     원본 폴더는 바꾸지 않는다. 원본의 qis.db-wal 에 남은 내용까지 담기도록 SQLite 백업 기능으로 복사한 뒤
     그 사본을 기존 복원 절차(검사 · 보관 · 교체 · 건수 확인)로 넣는다."""
-    from ..restore import RestoreError
+    from ..restore import RestoreError, fill_files
     src = find_server_db(folder)
     if not src:
         raise RestoreError("이 폴더에서 qis.db 를 찾지 못했습니다 — 서버판의 data 폴더를 고르세요")
@@ -469,30 +459,24 @@ def import_server_folder(cfg: Config, folder: Path) -> dict:
             tmp.unlink()
         except FileNotFoundError:
             pass
-    filled = 0
-    sf = Path(src).parent / "files"
-    if sf.is_dir():
-        for p in sf.rglob("*.json"):
-            q = cfg.files_dir / p.relative_to(sf)
-            if not q.exists():
-                q.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(p, q)
-                filled += 1
-    r["files_filled"] = r.get("files_filled", 0) + filled
+    r["files_filled"] = r.get("files_filled", 0) + fill_files(cfg, Path(src).parent / "files")
     return r
 
 
-def import_json_backup(cfg: Config, path: Path, *, replace: bool = False, by_username: str | None = None) -> dict:
-    """개인판 HTML 백업(QIS_최신백업.json · QIS_data.json · 서버 내보내기 JSON) 가져오기 — 기존 import 그대로.
+def import_json_backup(cfg: Config, path: Path, *, replace: bool = False) -> dict:
+    """개인판 HTML 백업(QIS_최신백업.json · QIS_data.json · 내보내기 JSON) 가져오기 — 기존 import 그대로.
 
-    기록이 이미 있으면 replace=True 일 때만: 지금 DB를 restore_before_… 로 옮겨 보관하고,
-    사용자 계정은 새 DB로 옮긴 뒤 가져온다 (변경 이력 · 이전 기록은 보관한 DB에 그대로 남음)."""
-    from ..files import Files, has_body
+    기록이 이미 있으면 replace=True 일 때만: 지금 DB를 restore_before_… 로 옮겨 보관하고 빈 DB 에 가져온다
+    (변경 이력 · 이전 기록은 보관한 DB에 그대로 남음)."""
+    from ..files import Files
+    from ..restore import keep_dir
     from ..store import Store
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("defects"), list) or not isinstance(data.get("settings"), dict):
         raise ValueError("QIS 백업 형식이 아닙니다 (QIS_최신백업.json · QIS_data.json 같은 파일을 고르세요)")
     kept = ""
+    with opened(cfg) as db:
+        name = ensure_local_user(db)["name"]          # 바꾸기 뒤에도 담당자 이름 유지
     if has_records(cfg):
         if not replace:
             raise ValueError("이미 기록이 있습니다")
@@ -500,49 +484,25 @@ def import_json_backup(cfg: Config, path: Path, *, replace: bool = False, by_use
         if kind != "sqlite":
             raise ValueError("SQLite DB에서만 바꿀 수 있습니다")
         dest = Path(target)
-        keep = _keep_dir(cfg)
+        keep = keep_dir(cfg)
         keep.mkdir(parents=True)
-        db = open_db(cfg)
-        try:
+        with opened(cfg) as db:
             db.checkpoint()
-        finally:
-            db.close()
         for suf in ("", "-wal", "-shm"):
             f = Path(str(dest) + suf)
             if f.exists():
                 shutil.move(str(f), str(keep / f.name))
         kept = str(keep)
-        db = open_db(cfg)                        # 빈 DB (스키마 생성)
-        try:
-            db.copy_users_from(keep / dest.name)
-        finally:
-            db.close()
-    db = open_db(cfg)
-    try:
-        by = (db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (by_username,)) if by_username else None) or \
-            db.q1("SELECT * FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1")
-        if not by:
-            raise ValueError("가져오기를 실행할 관리자 계정이 없습니다")
-        photos = data.pop("photos", None)
-        cnt = Store(db, cfg).import_backup(by, data)
-        if isinstance(photos, list):
-            fs = Files(db, cfg)
-            ok = [p for p in photos if isinstance(p, dict) and p.get("id")]
-            for i in range(0, len(ok), 50):
-                fs.put_many(by, ok[i:i + 50])
-            cnt["photos"] = sum(1 for p in ok if has_body(p))
-            meta_only = len(ok) - cnt["photos"]
-            if meta_only:   # 사진 정보(파일 이름)만 든 것도 저장해 둠 → 관리 화면 '빠진 사진 채우기'에서 파일 이름으로 맞춤
-                cnt["photos_meta_only"] = meta_only
+    with opened(cfg) as db:                  # 빈 DB 면 스키마 생성
+        by = ensure_local_user(db, name)
+        cnt = Store(db, cfg).import_with_photos(Files(db, cfg), by, data)
         if kept:
             with db.tx() as c:
                 db.audit(c, user=by, action="import", label="가져오기 전 DB 보관", detail={"kept": kept})
         return {"imported": cnt, "kept": kept}
-    finally:
-        db.close()
 
 
-def export_json(app, path: Path, user_name: str | None = None, photos: bool = True) -> int:
+def export_json(app, path: Path, photos: bool = True) -> int:
     """지금 데이터를 JSON 파일로 저장 (관리 화면 '백업 내려받기'와 같은 내용) — 데스크톱 창의 '백업 파일 저장'."""
     store, files, db = app.state.store, app.state.files, app.state.db
     data = store.export()
@@ -552,9 +512,8 @@ def export_json(app, path: Path, user_name: str | None = None, photos: bool = Tr
     tmp = p.with_name(p.name + ".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     tmp.replace(p)
-    u = db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (user_name,)) if user_name else None
     with db.tx() as c:
-        db.audit(c, user=u, action="export", label="QIS 백업 파일 저장 (데스크톱)", detail={"photos": photos})
+        db.audit(c, user=app.state.user, action="export", label="QIS 백업 파일 저장 (데스크톱)", detail={"photos": photos})
     return p.stat().st_size
 
 

@@ -142,7 +142,7 @@ def test_restore_rejects_bad_file_and_running_server(tmp_path):
     cfg.port = s.getsockname()[1]
     bk = tmp_path / "bk.sqlite"
     db = open_db(cfg); db.backup_to(bk); db.close()
-    with pytest.raises(RestoreError, match="서버가 켜져"):
+    with pytest.raises(RestoreError, match="QIS 가 켜져"):
         restore(cfg, bk)
     s.close()
 

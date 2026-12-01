@@ -1,10 +1,10 @@
-"""서버 자동 백업.
+"""자동 백업.
 
 매일 정한 시각(기본 02시) 이후 첫 확인 때 한 번:
   backup/db/qis_YYYYMMDD_HHMM.sqlite   DB 전체 사본 (확장자는 DB 종류에 따라) (보관 개수만큼 유지)
   backup/json/QIS_서버백업_YYYYMMDD.json  기록 전체 (기존 QIS 화면에서 '백업으로 교체'로 열 수 있음, 사진 제외)
   backup/files/…                        첨부 파일 사본 (새 파일만 복사, 지우지 않음)
-backup_dir 을 다른 PC · 네트워크 드라이브로 지정하면 서버 PC가 고장 나도 복구 가능.
+backup_dir 을 다른 디스크 · 클라우드 동기화 폴더로 지정하면 PC 가 고장 나도 복구 가능.
 """
 from __future__ import annotations
 

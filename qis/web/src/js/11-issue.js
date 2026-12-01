@@ -398,7 +398,6 @@ async function saveIssue(id, open) {
       curRemoved.forEach((x) => db.deleted.push({ id: x, at: now() }));
     }
     i.photos = curPhotos.map((p) => p.id);
-    if (put.length || curRemoved.length) photoStr = null;
   } catch (e) {
     toast('사진 저장 실패: ' + e.message);
   }

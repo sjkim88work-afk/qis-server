@@ -24,14 +24,10 @@ def run(c):
     s2 = A.evaluate(NAVST)
     ok(s2["out"] and s2["inView"], "창이 낮아도(560px) 관리 단추가 보임 — 아래 칸 고정")
     A.set_viewport_size({"width": 1400, "height": 900}); settle(A, 200)
-    A.evaluate("()=>mobSet('mobile')"); settle(A, 400)
-    s3 = A.evaluate(NAVST)
-    ok(s3["mob"] and s3["outIn"] == "header" and s3["user"], "넓은 창의 휴대폰 화면: 관리 단추가 머리글에 있음")
-    A.evaluate("()=>mobSet('auto')"); settle(A, 400)
-    ok(A.evaluate(NAVST)["outIn"] == "nav", "PC 화면으로 돌아오면 다시 사이드바 아래 칸")
+    ok(A.evaluate(NAVST)["outIn"] == "nav", "원래 크기로 돌아오면 다시 사이드바 아래 칸")
     A.set_viewport_size({"width": 700, "height": 900}); settle(A, 600)      # 한 번에 좁힘 (화면 반쪽 붙이기)
     s4 = A.evaluate(NAVST)
-    ok(s4["mob"] and s4["outIn"] == "header", "창을 한 번에 좁혀도(1400 → 700) 관리 단추가 머리글에 있음")
+    ok(not s4["mob"] and s4["outIn"] == "header", "창을 한 번에 좁혀도(1400 → 700) 휴대폰 화면 없이 관리 단추가 머리글에 있음")
     A.set_viewport_size({"width": 1399, "height": 900}); settle(A, 600)
     s5 = A.evaluate(NAVST)
     ok(not s5["side"] and not s5["mob"] and s5["outIn"] == "header" and s5["gh"] == "" and s5["order"].endswith("hdrAdm,copyInfo,hdrBk"),
@@ -50,17 +46,16 @@ def run(c):
       const o={over:w.scrollWidth-w.clientWidth,in:td.right<=c.right+1&&td.left>=c.left,btn:b.right<=c.right+1&&b.left>=c.left};w.style.width='';return o}""")
     ok(r["over"] > 100 and r["in"] and r["btn"], f"표가 가로로 넘쳐도({r['over']}px) 단계 단추가 화면 안에 있음")
     A.evaluate("()=>{state.nf.status='open';go('dash')}")
-    # 좁은 화면의 PC 보기: 요약 칸은 작은 숫자 유지 · 단추 칸은 고정하지 않음
+    # 좁은 창: 요약 칸은 작은 숫자 유지 · 단추 칸은 고정하지 않음
     A.set_viewport_size({"width": 390, "height": 800}); settle(A, 500)
-    A.evaluate("()=>mobSet('pc')"); settle(A, 400)
     A.evaluate("()=>go('issue')"); settle(A, 300)      # 요약 칸(타일)이 있는 화면 — 대시보드는 2026-11 부터 묶음 줄 모양
     k = A.evaluate("()=>({v:getComputedStyle(document.querySelector('.kpis .kpi .v')).fontSize,p:getComputedStyle(document.querySelector('.kpis .kpi')).paddingTop})")
     k["dash"] = A.evaluate("()=>{go('dash');const g=[...document.querySelectorAll('.kgs .kg')].map(e=>Math.round(e.getBoundingClientRect().left));return {n:g.length,oneCol:new Set(g).size===1,over:document.documentElement.scrollWidth>innerWidth+2}}")
     A.evaluate("()=>{state.df.from='2025-01-01';go('defect')}"); settle(A, 350)
     k["pos"] = A.evaluate("()=>{const t=document.querySelector('#dtab .tw tbody tr td:last-child');return t?getComputedStyle(t).position:'none'}")
-    ok(k["dash"] == {"n": 3, "oneCol": True, "over": False}, f"휴대폰의 PC 보기: 대시보드 수치 묶음 3개가 한 줄씩 쌓임 · 옆으로 넘치지 않음 ({k['dash']})")
-    ok(k["v"] == "19px" and k["p"] == "8px" and k["pos"] != "sticky", f"휴대폰의 PC 보기: 요약 숫자 19px 유지 · 단추 칸 고정 없음 ({k['v']} · {k['pos']})")
-    A.evaluate("()=>{mobSet('auto')}"); A.set_viewport_size({"width": 1400, "height": 900}); settle(A, 700)
+    ok(k["dash"] == {"n": 3, "oneCol": True, "over": False}, f"좁은 창: 대시보드 수치 묶음 3개가 한 줄씩 쌓임 · 옆으로 넘치지 않음 ({k['dash']})")
+    ok(k["v"] == "19px" and k["p"] == "8px" and k["pos"] != "sticky", f"좁은 창: 요약 숫자 19px 유지 · 단추 칸 고정 없음 ({k['v']} · {k['pos']})")
+    A.set_viewport_size({"width": 1400, "height": 900}); settle(A, 700)
     A.evaluate("()=>{go('dash')}"); settle(A, 300)
     ok(A.evaluate(NAVST)["outIn"] == "nav" and not A._errs, f"원래 창 크기로 돌아옴 · 화면 오류 없음 {A._errs[:2]}")
 
@@ -141,13 +136,13 @@ def run(c):
     # 좁은 창의 대시보드 할 일: 줄이 세로로 쌓일 때 구분 · 대상 · 내용의 왼쪽이 같은 자리
     vpA = A.viewport_size
     A.set_viewport_size({"width": 430, "height": 900})
-    settle(A, 400); A.evaluate("()=>mobSet('pc')"); settle(A, 400); A.evaluate("()=>{go('dash')}"); settle(A, 400)
+    settle(A, 400); A.evaluate("()=>{go('dash')}"); settle(A, 400)
     r = A.evaluate("""()=>{const tr=document.querySelector('.pc1 .todot tbody tr');if(!tr)return null;
       const x=e=>{const r=document.createRange();r.selectNodeContents(e);return Math.round(r.getClientRects()[0].left)};
       const cells=[...tr.cells].filter(c=>c.offsetParent&&c.textContent.trim());
       return {xs:cells.map(c=>Math.round(c.getBoundingClientRect().left+parseFloat(getComputedStyle(c).paddingLeft))),over:document.documentElement.scrollWidth-innerWidth}}""")
     ok(r and len(set(r["xs"])) == 1 and r["over"] <= 0, f"좁은 창의 할 일: 칸의 왼쪽 시작 자리가 같음 · 옆으로 넘치지 않음 ({r})")
-    A.evaluate("()=>mobSet('auto')"); A.set_viewport_size(vpA); settle(A, 400)
+    A.set_viewport_size(vpA); settle(A, 400)
 
     # 대시보드 그림표: RCA 그림표 없음 · 같은 종류끼리 한 줄 (월별 2개 → 파레토 2개 → 완성품 2개)
     A.evaluate("()=>{state.dashMonth='2026-10';go('dash')}"); settle(A, 500)

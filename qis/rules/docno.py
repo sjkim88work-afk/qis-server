@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
-# 서버가 번호를 다시 매길 수 있는 종류: coll → (형식 설정, 초기화 설정, 기본 형식, 번호 항목, 날짜 항목)
+# 번호를 다시 매길 수 있는 종류: coll → (형식 설정, 초기화 설정, 기본 형식, 번호 항목, 날짜 항목)
 NUMBERED = {
     "ncrs": ("ncrFormat", "ncrReset", "NCR-{YY}{MM}-{SEQ3}", "no", "issueDate"),
     "issues": ("issFormat", "issReset", "ISS-{YY}{MM}-{SEQ3}", "no", "at"),

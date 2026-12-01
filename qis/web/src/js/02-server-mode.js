@@ -1,9 +1,8 @@
-/* ================= 사내 서버 모드 (QIS 서버에서 열었을 때) =================
-   서버가 화면을 보낼 때 qisServer 스크립트 태그에 로그인 사용자 정보를 넣어 줌 → SRV
-   · 데이터 원본은 서버 DB. 화면은 기록을 한 건씩 비교해 바뀐 것만 서버로 보냄 (rev = 서버 버전)
-   · 15초마다 · 창으로 돌아올 때 다른 사용자의 변경을 받아옴
-   · 같은 기록을 동시에 고치면 서버가 항목별로 합치고, 같은 항목이면 지금 저장한 값 + 이력에 '동시 수정'
-   · 첨부(사진 · 문서)는 서버 파일 저장소. 브라우저 저장소 · PC 폴더 · 백업 파일은 쓰지 않음 (백업은 서버가) */
+/* ================= 저장 (QIS 프로그램이 화면을 보낼 때) =================
+   프로그램이 화면을 보낼 때 qisServer 스크립트 태그에 {name, server} 를 넣어 줌 → SRV
+   · 데이터 원본은 프로그램의 DB (이 PC). 화면은 기록을 한 건씩 비교해 바뀐 것만 보냄 (rev = 저장 버전)
+   · 창으로 돌아올 때 다른 창(브라우저 탭 · 관리 화면)에서 바꾼 것을 받아옴. 같은 기록은 나중 저장이 이김
+   · 첨부(사진 · 문서)는 프로그램의 파일 저장소. 브라우저 저장소는 쓰지 않음 (백업은 프로그램 메뉴) */
 let srvSeq = 0,
   srvFirst = true,
   srvShadow = new Map(),
@@ -14,7 +13,7 @@ let srvSeq = 0,
   srvViewDirty = false;
 const SRV_SEP = '\u0001',
   srvKey = (c, id) => c + SRV_SEP + id;
-// 서버 내용을 화면에 넣은 뒤(형식 정리 포함)의 모습을 기준으로 삼아, 받은 내용을 되돌려 보내지 않게 함
+// 받은 내용을 화면에 넣은 뒤(형식 정리 포함)의 모습을 기준으로 삼아, 받은 내용을 되돌려 보내지 않게 함
 const srvMark = (coll, id, rev) => {
   const o = srvLocal(coll, id);
   srvShadow.set(srvKey(coll, id), { rev, json: o == null ? 'null' : JSON.stringify(o) });
@@ -24,19 +23,18 @@ async function srvApi(path, body) {
   try {
     r = await fetch(path, {
       method: body ? 'POST' : 'GET',
-      credentials: 'same-origin',
       cache: 'no-store',
       headers: body ? { 'Content-Type': 'application/json', 'X-QIS': '1' } : {},
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (e) {
-    throw new Error('서버에 연결할 수 없습니다');
+    throw new Error('QIS 프로그램에 연결할 수 없습니다');
   }
   let j = null;
   try {
     j = await r.json();
   } catch (e) {}
-  if (!r.ok) throw Object.assign(new Error((j && j.message) || '서버 오류 ' + r.status), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error((j && j.message) || '오류 ' + r.status), { status: r.status });
   return j;
 }
 function srvLocal(coll, id) {
@@ -82,16 +80,10 @@ async function srvBoot() {
   srvSeq = j.seq;
   srvState.ok = true;
   srvState.at = new Date();
-  setInterval(() => {
-    if (!document.hidden) srvSync();
-  }, 15000);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) srvSync();
-  });
-  window.addEventListener('focus', () => srvSync());
+  window.addEventListener('focus', () => srvSync()); // 다른 창에서 바꾼 것 받아오기
   if (!RO) setTimeout(srvSync, 800); // 화면 쪽 형식 정리(migrate) 결과를 한 번 반영
 }
-// 마지막으로 서버와 맞춘 내용(shadow)과 지금 화면 데이터를 비교 → 바뀐 기록만
+// 마지막으로 저장소와 맞춘 내용(shadow)과 지금 화면 데이터를 비교 → 바뀐 기록만
 function srvCollect() {
   const out = [],
     seen = new Set();
@@ -106,7 +98,7 @@ function srvCollect() {
     }
     const sh = srvShadow.get(k);
     if (sh && sh.json === j) return;
-    out.push({ coll, id, rev: sh ? sh.rev : 0, base: sh && id !== 'bom' ? JSON.parse(sh.json) : null, data: obj, _j: j });
+    out.push({ coll, id, rev: sh ? sh.rev : 0, data: obj, _j: j });
   };
   COLLS.forEach((c) =>
     (db[c] || []).forEach((r) => {
@@ -119,7 +111,7 @@ function srvCollect() {
     if (seen.has(k)) return;
     const [coll, id] = k.split(SRV_SEP);
     if (coll === 'doc') return;
-    out.push({ coll, id, rev: v.rev, base: JSON.parse(v.json), data: null, _j: null });
+    out.push({ coll, id, rev: v.rev, data: null, _j: null });
   });
   return out;
 }
@@ -133,13 +125,12 @@ function srvRefresh() {
     return;
   }
   srvViewDirty = false;
-  photoStr = null;
   const y = window.scrollY;
   render();
   window.scrollTo(0, y);
 }
 function srvSync() {
-  if (!SRV || !dataReady || loadFailed) return Promise.resolve();
+  if (SHARE || !dataReady || loadFailed) return Promise.resolve();
   if (srvBusy) {
     srvAgain = true;
     return srvBusy;
@@ -160,7 +151,6 @@ function srvSync() {
       srvTimer = setTimeout(srvSync, ch.length ? 5000 : 15000);
       return;
     }
-    const wasDown = srvState.ok === false;
     srvState.ok = true;
     srvState.err = '';
     srvState.at = new Date();
@@ -180,11 +170,10 @@ function srvSync() {
       if (r.ok) {
         if (c.data === null) srvShadow.delete(k);
         else if (r.data) {
+          // 규칙이 내용을 바꿨을 때(번호 다시 매김 등)만 옴 → 덮어씀
           srvSetLocal(r.coll, r.id, r.data);
           srvMark(r.coll, r.id, r.rev);
           touched = true;
-          if (r.conflicts && r.conflicts.length)
-            msg.push(`다른 사용자가 같은 항목을 먼저 고쳤습니다 (${r.conflicts.join(', ')}) — 지금 저장한 값으로 반영, 변경 이력에 남김`);
         } else srvShadow.set(k, { rev: r.rev, json: c._j });
       } else {
         if (r.data) {
@@ -199,8 +188,6 @@ function srvSync() {
         if (!first) msg.push(r.message || '저장하지 못한 변경이 있습니다');
       }
     });
-    let n = 0;
-    const who = new Set();
     (j.pulled || []).forEach((p) => {
       const k = srvKey(p.coll, p.id),
         sh = srvShadow.get(k);
@@ -210,7 +197,7 @@ function srvSync() {
       try {
         lj = loc ? JSON.stringify(loc) : null;
       } catch (e) {}
-      if (sh ? lj !== sh.json : loc != null) return; // 이 화면에서 고치는 중 → 다음 저장 때 서버가 합침
+      if (sh ? lj !== sh.json : loc != null) return; // 이 화면에서 고치는 중 → 다음 저장이 이김
       if (p.data === null) {
         srvDelLocal(p.coll, p.id);
         srvShadow.delete(k);
@@ -218,16 +205,12 @@ function srvSync() {
         srvSetLocal(p.coll, p.id, p.data);
         srvMark(p.coll, p.id, p.rev);
       }
-      n++;
-      if (p.by) who.add(p.by);
       touched = true;
     });
     srvSeq = j.seq;
     if (touched) srvRefresh();
     [...new Set(msg)].slice(0, 2).forEach((m, i) => setTimeout(() => toast(m), i * 3400));
     (j.warnings || []).forEach((m, i) => setTimeout(() => toast(m), (msg.length + i) * 3400));
-    if (n && !msg.length && !(j.warnings || []).length) toast(`${[...who].join(', ') || '다른 사용자'}의 변경 ${n}건을 받았습니다`);
-    if (wasDown) toast('서버에 다시 연결되었습니다');
     updateSaveInfo();
     renderAlert();
   })().finally(() => {
@@ -289,19 +272,9 @@ async function srvPhotoAll() {
 }
 // ---- 화면 ----
 function srvPanel() {
-  const st = srvState;
   const btn = (lbl, fn, cls = '') => `<button class="b ${cls}" onclick="${fn}">${lbl}</button>`;
   return (
-    sg(
-      '이 PC (QIS 프로그램)',
-      sv(
-        '연결',
-        '데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다 (메뉴 ‘파일 › 데이터 폴더 열기’).',
-        `<span class="${st.ok === false ? 'bg bad' : 'bg ok'}">${st.ok === false ? '연결 끊김' : '연결됨'}</span> <span class="muted">${
-          st.at ? '마지막 동기화 ' + loc(st.at.toISOString()) : ''
-        }</span>`,
-      ),
-    ) +
+    sg('이 PC (QIS 프로그램)', sv('저장 위치', '데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다 (메뉴 ‘파일 › 데이터 폴더 열기’).', '')) +
     sg(
       '백업 · 변경 이력',
       sv('자동 백업', '하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다. 지금 백업 · 복원 · 가져오기는 메뉴 ‘파일 › 백업’에서 합니다.', '') +
@@ -336,14 +309,13 @@ async function bootData() {
     await srvBoot();
   } catch (e) {
     console.error(e);
-    loadFailed = '서버에서 데이터를 받지 못했습니다 — ' + e.message;
+    loadFailed = '데이터를 받지 못했습니다 — ' + e.message;
   }
   dataReady = true;
 }
-const persist = () => (SHARE ? Promise.resolve() : srvPersist());
-// 화면을 닫기 직전에 서버로 보내지 못한 내용이 있으면 확인
+// 화면을 닫기 직전에 저장하지 못한 내용이 있으면 확인
 window.addEventListener('beforeunload', (e) => {
-  if (SRV && srvUnsaved()) {
+  if (!SHARE && srvUnsaved()) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -365,12 +337,10 @@ function save() {
     return;
   }
   lockSev();
-  db.meta.saved = now();
-  db.meta.appVer = APP_VER;
   try {
     czSyncAll();
   } catch (e) {}
-  persist();
+  srvPersist();
   updateSaveInfo();
 }
 function renderAlert() {
@@ -382,19 +352,17 @@ function renderAlert() {
   }
   if (loadFailed) {
     b.style.display = 'flex';
-    b.innerHTML = `<span><b>${esc(loadFailed)}</b> 덮어쓰지 않도록 저장을 멈췄습니다. 서버가 켜져 있는지 확인한 뒤 다시 여세요.</span><span style="flex:1"></span><button class="b s p" onclick="location.reload()">다시 열기</button>`;
+    b.innerHTML = `<span><b>${esc(loadFailed)}</b> 덮어쓰지 않도록 저장을 멈췄습니다. QIS 프로그램이 켜져 있는지 확인한 뒤 다시 여세요.</span><span style="flex:1"></span><button class="b s p" onclick="location.reload()">다시 열기</button>`;
     return;
   }
-  {
-    if (srvState.ok === false) {
-      b.style.display = 'flex';
-      b.innerHTML = `<span>⚠ <b>서버에 연결할 수 없습니다</b> (${esc(srvState.err)}). ${
-        srvState.pend
-          ? `저장하지 못한 변경 ${srvState.pend}건은 이 창에 남아 있고, 연결되면 자동으로 저장합니다 — <b>창을 닫지 마세요.</b>`
-          : '연결되면 자동으로 다시 받아옵니다.'
-      }</span><span style="flex:1"></span><button class="b s p" onclick="srvSync()">다시 시도</button>`;
-      return;
-    }
+  if (srvState.ok === false) {
+    b.style.display = 'flex';
+    b.innerHTML = `<span>⚠ <b>저장하지 못했습니다 — QIS 프로그램이 켜져 있는지 확인하세요</b> (${esc(srvState.err)}). ${
+      srvState.pend
+        ? `저장하지 못한 변경 ${srvState.pend}건은 이 창에 남아 있고, 연결되면 자동으로 저장합니다 — <b>창을 닫지 마세요.</b>`
+        : '연결되면 자동으로 다시 받아옵니다.'
+    }</span><span style="flex:1"></span><button class="b s p" onclick="srvSync()">다시 시도</button>`;
+    return;
   }
   b.style.display = 'none';
 }
@@ -404,23 +372,19 @@ function updateSaveInfo() {
     if (e) e.textContent = '읽기 전용 사본';
     return;
   }
-  {
-    const e = $('#saveInfo'),
-      st = srvState,
-      t = st.at;
-    if (e)
-      e.textContent = loadFailed
-        ? '⚠ 서버 연결 실패'
-        : st.ok === false
-          ? '⚠ 서버 연결 끊김'
-          : (srvTimer || srvBusy) && st.pend
-            ? '서버에 저장 중…'
-            : t
-              ? `서버 저장 ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`
-              : '';
-    const l = $('#linkInfo');
-    if (l) l.textContent = '';
-  }
+  const e = $('#saveInfo'),
+    st = srvState,
+    t = st.at;
+  if (e)
+    e.textContent = loadFailed
+      ? '⚠ 연결 실패'
+      : st.ok === false
+        ? '⚠ 연결 끊김'
+        : (srvTimer || srvBusy) && st.pend
+          ? '저장 중…'
+          : t
+            ? `저장됨 ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`
+            : '';
 }
 let actTimer = null;
 // 알림 + 바로 하기 버튼 (예: 불량 저장 직후 NCR 발행)

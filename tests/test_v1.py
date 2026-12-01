@@ -50,7 +50,7 @@ def test_no_auth_needed(env):
     app, cfg, _ = env
     anon = TestClient(app)
     r = anon.get("/api/v1")
-    assert r.status_code == 200 and r.json()["reader"] == {"kind": "local", "name": "관리자"} and "/api/v1/ncrs" in r.json()["endpoints"]
+    assert r.status_code == 200 and "reader" not in r.json() and "/api/v1/ncrs" in r.json()["endpoints"]
     assert r.headers["cache-control"] == "no-store"
     assert anon.get("/api/v1/defects").status_code == 200
     assert anon.post("/api/v1/defects", json={}, headers=H).status_code == 405          # 읽기 전용

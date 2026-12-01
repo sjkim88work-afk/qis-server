@@ -41,12 +41,15 @@ function setFx(c, v) {
   }
   if (!S.fxDate) S.fxDate = today();
   save();
+  setFlash();
+}
+// 설정 화면의 ‘✓ 저장됨’ 깜빡임
+function setFlash() {
   const e = $('#setSaved');
-  if (e) {
-    e.textContent = '저장됨';
-    e.style.opacity = 1;
-    setTimeout(() => (e.style.opacity = 0), 1600);
-  }
+  if (!e) return;
+  e.textContent = '✓ 저장됨';
+  e.style.opacity = 1;
+  setTimeout(() => (e.style.opacity = 0), 1600);
 }
 function setS(k, v, type, el) {
   const S = db.settings;
@@ -97,36 +100,18 @@ function setS(k, v, type, el) {
     const y = window.scrollY;
     render();
     window.scrollTo(0, y);
-    const el = $('#setSaved');
-    if (el) {
-      el.textContent = '✓ 저장됨';
-      el.style.opacity = 1;
-      setTimeout(() => {
-        if (el) el.style.opacity = 0;
-      }, 1600);
-    }
+    setFlash();
   }, 0);
   if (warn.length) toast('확인 필요: ' + warn.join(' / '));
 }
 function setImpact(t, v) {
   db.settings.impactMap = { ...(db.settings.impactMap || {}), [t]: +v };
   save();
-  const el = $('#setSaved');
-  if (el) {
-    el.textContent = '✓ 저장됨';
-    el.style.opacity = 1;
-    setTimeout(() => {
-      if (el) el.style.opacity = 0;
-    }, 1600);
-  }
+  setFlash();
 }
 function renderData() {
   const S = db.settings,
-    fsOK = !!window.showSaveFilePicker,
-    tab0 = state.setTab === 'storage' ? 'backup' : state.setTab || 'general', // 예전 ‘저장 공간’ 탭은 ‘데이터 · 백업’으로 합침
-    tab = tab0 === 'tg' ? 'general' : tab0; // 알림은 관리 화면에 있음
-  const cnt = COLLS.map((c) => db[c].length),
-    nPh = db.defects.reduce((a, d) => a + (d.photos || []).length, 0);
+    tab = state.setTab || 'general';
   const ico = (d) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const nav = SET_NAV.map(
@@ -444,8 +429,7 @@ async function makeShareFile() {
   toast('읽기 전용 공유 파일을 만드는 중… (사진이 많으면 시간이 걸립니다)');
   let photos = [];
   try {
-    photoStr = null; // 서버에서 지금 사진을 다시 받음
-    photos = (await photoList()).filter((p) => p && !phIsPending(p));
+    photos = (await photoAll()).filter((p) => p && !phIsPending(p));
   } catch (e) {
     toast('사진을 읽지 못해 공유 파일을 만들지 못했습니다: ' + e.message);
     return;
@@ -456,7 +440,7 @@ async function makeShareFile() {
       created: now(),
       by: (S.owners || [])[0] || '',
       company: S.company || '',
-      ver: typeof APP_VER !== 'undefined' ? APP_VER : '',
+      ver: APP_VER,
       photos: photos.length,
       noMaster,
     };
@@ -466,8 +450,4 @@ async function makeShareFile() {
   toast(
     `읽기 전용 공유 파일 ${(html.length / 1048576).toFixed(1)}MB를 만들었습니다 (사진 · 첨부 ${photos.length}개 포함)${noMaster ? ' (기준정보 제외)' : ''} — 메일 · Teams · 공유 폴더로 보내세요`,
   );
-}
-// 전체 백업 내려받기 — 서버가 만든 백업 파일
-function exportJSON() {
-  location.href = '/api/admin/export?photos=1';
 }

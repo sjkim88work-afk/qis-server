@@ -33,8 +33,8 @@ function dkRender(k) {
       (
         r,
         i,
-      ) => `<div class="doc"><span class="dk">${docIcon(r)}</span><div class="dn"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="muted">${r.size ? fmtBytes(r.size) + ' · ' : ''}${esc((r.createdAt || '').slice(0, 10))}${r.isNew ? ' · 저장 전' : ''}${r.pending ? ' · 다른 PC에서 아직 받지 못함' : ''}</span></div>
-    <button type="button" class="b s" onclick="dkOpen('${k}',${i})" ${r.pending ? 'disabled' : ''}>열기</button><button type="button" class="b s d" onclick="dkRemove('${k}',${i})">빼기</button></div>`,
+      ) => `<div class="doc"><span class="dk">${docIcon(r)}</span><div class="dn"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="muted">${r.size ? fmtBytes(r.size) + ' · ' : ''}${esc((r.createdAt || '').slice(0, 10))}${r.isNew ? ' · 저장 전' : ''}</span></div>
+    <button type="button" class="b s" onclick="dkOpen('${k}',${i})">열기</button><button type="button" class="b s d" onclick="dkRemove('${k}',${i})">빼기</button></div>`,
     ).join('') +
     `<label class="doc add"><input type="file" multiple accept="${RD_ACCEPT}" style="display:none" onchange="dkAdd('${k}',[...this.files]);this.value=''">${K.add}</label>`;
 }
@@ -141,8 +141,8 @@ function renderConc() {
         (
           r,
           i,
-        ) => `<div class="doc"><span class="dk">${docIcon(r)}</span><div class="dn"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="muted">${r.size ? fmtBytes(r.size) + ' · ' : ''}${esc((r.createdAt || '').slice(0, 10))}${r.isNew ? ' · 저장 전' : ''}${r.pending ? ' · 다른 PC에서 아직 받지 못함' : ''}</span></div>
-    <button type="button" class="b s" onclick="concOpen(${i})" ${r.pending ? 'disabled' : ''}>열기</button><button type="button" class="b s d" onclick="concRemove(${i})">빼기</button></div>`,
+        ) => `<div class="doc"><span class="dk">${docIcon(r)}</span><div class="dn"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="muted">${r.size ? fmtBytes(r.size) + ' · ' : ''}${esc((r.createdAt || '').slice(0, 10))}${r.isNew ? ' · 저장 전' : ''}</span></div>
+    <button type="button" class="b s" onclick="concOpen(${i})">열기</button><button type="button" class="b s d" onclick="concRemove(${i})">빼기</button></div>`,
       )
       .join('') +
     `<label class="doc add"><input type="file" multiple style="display:none" onchange="concAdd([...this.files]);this.value=''">+ 문서 첨부</label>` +

@@ -1,10 +1,9 @@
 /* ================= 화면 라우팅 ================= */
 const NAV_GRP = { dash: '업무', sup: '분석', copq: '분석', master: '관리', data: '관리' }; // 좌측 사이드바 그룹 머리글
-/* 좌측 사이드바 모드(창 너비 1400px 이상 · 휴대폰 화면 아님)면 머리글의 관리 · 저작권을 사이드바 맨 아래로 옮기고,
-   아니면 머리글의 원래 자리로 되돌림. 휴대폰 화면을 그리기 전에도 부름(06-mobile.js) — 안 그러면 사이드바와 함께 관리 단추가 지워짐 */
+/* 좌측 사이드바 모드(창 너비 1400px 이상)면 머리글의 관리 · 저작권을 사이드바 맨 아래로 옮기고, 아니면 머리글의 원래 자리로 되돌림 */
 const NAV_MQ = window.matchMedia ? window.matchMedia('(min-width:1400px)') : null; // css/25-renewal.css 의 사이드바 조건과 같은 값
 const NAV_FT_IDS = ['hdrAdm', 'copyInfo'];
-const navSide = () => !!(NAV_MQ && NAV_MQ.matches) && !mobView();
+const navSide = () => !!(NAV_MQ && NAV_MQ.matches);
 function navFoot() {
   const nav = $('#nav'),
     hd = document.querySelector('header');
@@ -24,7 +23,7 @@ function navFoot() {
       if (e) ft.appendChild(e);
     });
   } else {
-    // 머리글의 원래 순서: … 저작권 · 사용자 · 비밀번호 · 관리 · 로그아웃 (hdrBk 는 자리 표시)
+    // 머리글의 원래 순서: … 저작권 · 관리 (hdrBk 는 자리 표시)
     const bk = $('#hdrBk');
     NAV_FT_IDS.forEach((i) => {
       const e = find(i);

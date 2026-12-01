@@ -329,7 +329,6 @@ async function saveDefect(id) {
       curRemoved.forEach((i) => db.deleted.push({ id: i, at: now() }));
     }
     d.photos = curPhotos.map((p) => p.id);
-    if (put.length || curRemoved.length) photoStr = null;
   } catch (e) {
     toast('사진 저장 실패: ' + e.message);
     d.photos = curPhotos.filter((p) => !p.isNew).map((p) => p.id);
