@@ -59,7 +59,7 @@ def take(out_path):
     res, errs = {}, []
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT)}
-        for a in (["init", "--name", "관리자", "--company", "한빛오토"], ["import", "tests/sample_backup.json"]):
+        for a in (["init", "--name", "관리자",], ["import", "tests/sample_backup.json"]):
             r = subprocess.run([sys.executable, "-m", "qis", *a], cwd=ROOT, env=env, capture_output=True, text=True)
             if r.returncode:
                 print(r.stdout, r.stderr)
