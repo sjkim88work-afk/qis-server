@@ -1,4 +1,4 @@
-"""프로그램 메뉴 — 백업 · 가져오기 · 복원 · 접속 주소 · 버전 정보.
+"""프로그램 메뉴 — 백업 · 가져오기 · 복원 · 버전 정보.
 
 가져오기 · 복원처럼 데이터를 바꾸는 일은 화면(웹 페이지)에서 부를 수 없고 여기(메뉴)에서만 한다.
 서버를 멈춘 채 작업하고(_with_server_stopped) 끝나면 다시 켜서 QIS 화면으로 돌아간다.
@@ -36,8 +36,7 @@ class MenuActions:
                 MenuAction("백업에서 복원…", self.restore),
             ]),
             Menu("설정", [
-                MenuAction("프로그램 설정 (접속 · 저장 위치)…", c.m_settings),
-                MenuAction("접속 주소 보기", self.addresses),
+                MenuAction("프로그램 설정 (담당자 · 포트 · 저장 위치)…", c.m_settings),
             ]),
             Menu("보기", [
                 MenuAction("화면 새로 고침", self.reload),
@@ -145,7 +144,7 @@ class MenuActions:
 
         def work():
             res = core.import_server_folder(c.cfg, folder)
-            note = "\n\n가져온 뒤에는 기존 서버판의 아이디 · 비밀번호로 로그인합니다."
+            note = ""
             return (f"가져왔습니다: {', '.join(f'{k} {v}' for k, v in res['records'].items()) or '기록 없음'}"
                     f" · 첨부 {res.get('files_filled', 0)}개" + (f"\n이전 DB 보관: {res['kept']}" if res.get("kept") else "") + note)
         self._with_server_stopped("서버판 데이터 가져오는 중…", work)
@@ -176,17 +175,6 @@ class MenuActions:
         self._with_server_stopped("복원하는 중…", work)
 
     # ------------------------------------------------------------ 설정 · 보기
-    def addresses(self):
-        c = self.c
-        if not c.runner:
-            return
-        if c.runner.scope == "local":
-            self._tell("지금 접속 범위는 ‘이 PC만’ 입니다 — 다른 PC · 휴대폰에서는 접속할 수 없습니다.\n"
-                       "같이 쓰려면 ‘설정 › 프로그램 설정’ 의 ‘접속’ 에서 ‘사내망 전체’ 또는 ‘Tailscale 만’ 을 고르세요.")
-            return
-        c.state = "app"
-        c.show(html=c.lan_html())
-
     def reload(self):
         c = self.c
         if c.state == "app" and c.runner:
@@ -194,12 +182,10 @@ class MenuActions:
 
     def about(self):
         c = self.c
-        st = c.settings
-        mode = {"local": "이 PC만", "lan": "사내망 전체", "tailscale": "Tailscale 만"}.get(st.lan_scope, "") if st and st.mode else "미설정"
         if c.state in ("app", "settings") and c.runner:      # 켜져 있으면 프로그램 설정 › 정보 화면으로
             c.m_settings("info")
             return
-        self._tell(f"QIS 품질정보시스템 데스크톱 · 서버 {__version__} (빌드 {__build__})\n접속 범위: {mode}\n데이터 폴더: {c.data_dir}\n\n"
+        self._tell(f"QIS 품질정보시스템 데스크톱 {__version__} (빌드 {__build__})\n데이터 폴더: {c.data_dir}\n\n"
                    f"{COPYRIGHT}\n오픈소스 구성요소: FastAPI · uvicorn · pywebview · sql.js 등 (NOTICE 파일 참고)")
 
 

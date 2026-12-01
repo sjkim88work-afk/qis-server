@@ -1,7 +1,7 @@
 """QIS 데스크톱 프로그램 실행: python -m qis.desktop
 
   --data 폴더          데이터 폴더 바꾸기 (기본: 맥 ~/Library/Application Support/QIS, 윈도우 %APPDATA%\\QIS)
-  --selftest 결과.json  창 없이 점검 (빌드 확인용): 임시 폴더에서 서버 켜기 · 로그인 화면 · 끄기
+  --selftest 결과.json  창 없이 점검 (빌드 확인용): 임시 폴더에서 서버 켜기 · QIS 화면 · 끄기
 """
 from __future__ import annotations
 
@@ -33,17 +33,16 @@ def selftest(out: str | None, unblocked: int = 0) -> int:
             data = Path(tmp) / "QIS"
             data.mkdir()
             cfg = core.desktop_config(data)
-            st = core.DesktopSettings(mode="lan", lan_scope="local")
-            core.set_lan_admin(cfg, "admin", "점검", "Qchk2026pwx")
-            core.prepare(cfg, st)
-            r = core.ServerRunner(cfg, st).start()
+            cfg.port = core.free_port()
+            core.prepare(cfg, "점검")
+            r = core.ServerRunner(cfg).start()
             try:
                 host, port = r.bound
                 chk("bind_localhost", host == "127.0.0.1", f"{host}:{port}")
                 op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
                 with op.open(r.enter_url, timeout=10) as resp:
                     page = resp.read().decode("utf-8")
-                chk("login_page", "/login" in resp.url and 'id="p"' in page, resp.url)
+                chk("app_page", resp.url.rstrip("/") == r.base_url and 'id="qisServer"' in page, resp.url)
                 with op.open(r.base_url + "/desktop.js", timeout=10) as resp:
                     chk("desktop_js", resp.status == 200)
                 with op.open(r.base_url + "/lib/sql-wasm.wasm", timeout=10) as resp:

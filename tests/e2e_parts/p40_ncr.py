@@ -61,11 +61,6 @@ def run(c):
       editNcr(n.id,null,'reply');const rp=lab();mfDirty=false;closeModal(true);editNcr(n.id,null,'verify');const vf=lab();mfDirty=false;closeModal(true);return {rp,vf,info:n.reqType==='단순 통보'}}""")
     ok(r["info"] or r["rp"] == "취소,저장", f"NCR 협력사 회신 창: 아래 단추는 취소 · 저장만 ({r['rp']})")
     ok("8D 출력" in r["vf"] and "RCA" not in r["vf"], f"NCR 검증 창: 8D 출력 있음 ({r['vf']})")
-    # 조회 권한: 발행 정보 창에서 통보서 출력 (저장 단추는 없음)
-    r = C.evaluate("""async () => {await srvSync();mfDirty=false;closeModal(true);editNcr(db.ncrs[0].id,null,'issue');await new Promise(r=>setTimeout(r,300));
-      const v=[...document.querySelectorAll('#mfoot button')].filter(b=>b.style.display!=='none').map(b=>b.textContent.trim());closeModal(true);return v}""")
-    ok("통보서 출력" in r and not any("저장" in x or "삭제" in x for x in r), f"조회: NCR 발행 정보 창에 통보서 출력만 ({','.join(r)})")
-
     # 새 NCR: 불량 내용 서술에 작성 양식이 기본으로 들어감
     r = A.evaluate("""async () => {
       mfDirty=false;closeModal(true);const wait=ms=>window.__settle(ms),o0=window.askConfirm;window.askConfirm=async()=>'alt';const o={};

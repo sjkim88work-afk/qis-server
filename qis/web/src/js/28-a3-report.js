@@ -417,7 +417,7 @@ function roSweep(root) {
 if (RO) {
   RO_FN.forEach((n) => {
     window[n] = function () {
-      toast(SRV ? '조회 권한은 수정 · 저장할 수 없습니다' : '읽기 전용 사본입니다 — 수정 · 저장할 수 없습니다');
+      toast('읽기 전용 사본입니다 — 수정 · 저장할 수 없습니다');
     };
   });
   ['editDefect', 'editNcr', 'editSup', 'editPart', 'editInv', 'editIca'].forEach((n) => {
@@ -458,44 +458,18 @@ if (RO) {
     .querySelector('nav')
     .insertAdjacentHTML(
       'afterend',
-      SRV
-        ? `<div class="roBar noprint">📖 <b>조회 권한</b> — ${esc(SRV.name)} · 보기 · 검색 · 출력만 됩니다. 작성 권한이 필요하면 관리자에게 요청하세요.</div>`
-        : `<div class="roBar noprint">📖 <b>읽기 전용 사본</b> — ${esc(m.company || '')} ${esc(m.by || '')} · 기준 <b>${esc(loc(m.created) || '-')}</b> · ver ${esc(m.ver || '')}${
+      `<div class="roBar noprint">📖 <b>읽기 전용 사본</b> — ${esc(m.company || '')} ${esc(m.by || '')} · 기준 <b>${esc(loc(m.created) || '-')}</b> · ver ${esc(m.ver || '')}${
             m.photos != null ? ` · 사진 ${m.photos}장` : ''
           }${m.noMaster ? ' · 기준정보 제외' : ''} <span class="muted">— 보기 · 검색 · 출력만 됩니다. 고친 내용은 저장되지 않습니다.</span></div>`,
     );
 }
-/* ---- 사내 서버 모드: 사용자 표시 · 관리자 전용 기능 ---- */
+/* ---- 서버 모드: 관리 단추 · 변경 받아오기 ---- */
 if (SRV) {
-  const R = { viewer: '조회', editor: '작성', admin: '관리자' };
   $('#hdrBk').insertAdjacentHTML(
     'beforebegin',
-    `<span class="noprint" id="srvUser" title="${esc(SRV.user)} · ${R[SRV.role] || ''} 권한" style="font-size:12px;opacity:.9"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg> ${esc(SRV.name)} <span style="opacity:.7">· ${R[SRV.role] || SRV.role}</span></span>` +
-      `<button class="b s noprint" id="hdrPw" onclick="location.href='/account'" title="내 비밀번호 바꾸기">비밀번호</button>` +
-      (srvCanAdmin()
-        ? `<button class="b s noprint" id="hdrAdm" onclick="window.open('/admin','qisAdmin')" title="사용자 · 변경 이력 · 백업">관리</button>`
-        : '') +
-      `<button class="b s noprint" id="hdrOut" onclick="srvLogout()">로그아웃</button>`,
+    `<button class="b s noprint" id="hdrAdm" onclick="window.open('/admin','qisAdmin')" title="변경 이력 · 백업">관리</button>`,
   );
   if (typeof navFoot === 'function') navFoot();
-  // 관리자 전용: 기준정보 삭제 · BOM 교체 · 설정
-  if (!srvCanAdmin())
-    [
-      'delSup',
-      'delPart',
-      'openBomImport',
-      'bomApply',
-      'bomClear',
-      'setS',
-      'setFx',
-      'setImpact',
-      'setLogo',
-      'clearLogo',
-      'setSign',
-      'clearSign',
-    ].forEach((n) => {
-      if (typeof window[n] === 'function') window[n] = srvAdminOnly;
-    });
   // 창이 닫혀 있다가 열리면 변경 받아오기, 작성 창을 닫으면 미뤄 둔 화면 갱신
   const _cm = window.closeModal;
   window.closeModal = async function (...a) {

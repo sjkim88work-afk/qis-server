@@ -668,10 +668,8 @@ details>summary.sec:hover{color:var(--pri-d,#005F5D)}
   body:not(.mob) nav button{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:42px;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--nav-ink);font-size:var(--fs-md);font-weight:500;text-align:left;white-space:normal;line-height:1.3}
   body:not(.mob) nav button:hover{background:rgba(255,255,255,.08);color:#fff}
   body:not(.mob) nav button.on{background:rgba(255,255,255,.14);color:#fff;font-weight:600;border:0}
-  /* 보정 — 아래 칸(사용자 · 비밀번호 · 관리 · 로그아웃)은 사이드바 아래에 붙여 둠: 창이 낮아도 로그아웃이 가려지지 않고 메뉴만 그 위에서 스크롤. 단추는 한 줄로 */
+  /* 보정 — 아래 칸(관리 · 저작권)은 사이드바 아래에 붙여 둠: 창이 낮아도 가려지지 않고 메뉴만 그 위에서 스크롤. 단추는 한 줄로 */
   body:not(.mob) nav .navft{position:sticky;bottom:0;z-index:1;margin:auto -10px 0;padding:10px 14px 12px;background:var(--nav);border-top:1px solid rgba(255,255,255,.14);display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--nav-sub)}
-  body:not(.mob) nav .navft #srvUser{flex:1 1 100%;font-size:var(--fs-md)!important;color:#fff;opacity:1!important;padding:0 4px 4px;white-space:normal;line-height:1.4}
-  body:not(.mob) nav .navft #srvUser span{color:var(--nav-sub)}
   body:not(.mob) nav .navft button.b{width:auto;flex:1 1 auto;justify-content:center;white-space:nowrap;background:rgba(255,255,255,.1);border-color:transparent;color:#fff;padding:5px 8px;font-size:var(--fs-sm);min-height:30px}
   body:not(.mob) nav .navft button.b:hover{background:rgba(255,255,255,.2);border-color:transparent}
   body:not(.mob) nav .navft #copyInfo{flex:1 1 100%;order:9;font-size:var(--fs-xs);opacity:1!important;padding:6px 4px 0;color:var(--nav-sub)}   /* 보정 — 투명도 .7 은 대비 3.4:1 → 1 (5.3:1) */
@@ -960,11 +958,10 @@ body.mob header #hdrBk,body.mob header #hdrInstall,body.mob header #linkInfo,bod
 :is(body.mob,body.pcnarrow) header h1{font-size:14px;line-height:1.25;flex:1 1 120px;min-width:0;word-break:keep-all}
 :is(body.mob,body.pcnarrow) header h1::before{display:none}
 :is(body.mob,body.pcnarrow) header h1 span{font-size:10px!important}
-:is(body.mob,body.pcnarrow) header #srvUser{font-size:12px;white-space:nowrap}
 :is(body.mob,body.pcnarrow) header .sp{flex:1 1 100%;height:0;margin:-2px 0 0}      /* 줄바꿈 */
 :is(body.mob,body.pcnarrow) header #saveInfo{order:9;flex:1 1 auto;font-size:11px;white-space:nowrap}
 :is(body.mob,body.pcnarrow) header .b.s{order:10;padding:3px 8px;font-size:12px;white-space:nowrap}
-body.mob header #hdrPw,body.mob header #hdrAdm{display:none}   /* 비밀번호 변경 · 관리 화면은 PC 에서 */
+body.mob header #hdrAdm{display:none}   /* 관리 화면은 PC 에서 */
 body.mob main{padding:10px 12px 0;max-width:640px;margin:0 auto}
 body.mob #nav{display:block;overflow:visible;position:sticky;top:0;z-index:5;padding:8px 12px;background:var(--card,#fff);border-bottom:1px solid var(--line,#ddd)}
 .mtabs{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;max-width:640px;margin:0 auto}
@@ -1100,13 +1097,13 @@ if (!SRV && !SHARE) {
   d.id = 'nosrv';
   d.innerHTML = `<div class="box"><h1>QIS 는 데스크톱 프로그램으로 엽니다</h1>
     <p>v2.0.0 부터 QIS 는 <b>서버판 (데스크톱 프로그램 QIS.app · QIS.exe)</b> 만 씁니다. 이 파일을 직접 열어서는 쓸 수 없습니다.</p>
-    <p>혼자 쓰는 경우에도 데스크톱 프로그램의 <b>‘이 PC 혼자 쓰기’</b> 로 같은 기능을 씁니다.</p>
+    <p>QIS 프로그램에서 여세요 — 데이터는 이 PC의 데이터 폴더에 저장됩니다.</p>
     <p class="sub">예전에 이 파일로 쓰던 데이터가 있으면: 예전 버전 (v1.x) 의 파일로 열어 <b>설정 · 백업 › 백업 파일 내보내기</b> 를 한 뒤, 데스크톱 프로그램의 <b>관리 › 백업 · 데이터 › 가져오기</b> 로 넣으세요. 이 화면은 예전 데이터를 읽거나 지우지 않습니다.</p></div>`;
   document.body.appendChild(d);
   document.body.classList.add('nosrv');
   throw new Error('QIS: 서버 없이 열림 — 안내만 표시하고 멈춤');
 }
-const RO = !!SHARE || SRV.role === 'viewer'; // 공유본 · 조회 권한 = 읽기 전용
+const RO = !!SHARE; // 공유본 = 읽기 전용
 const RO_PH = new Map(SHARE && Array.isArray(SHARE.photos) ? SHARE.photos.filter((p) => p && p.id).map((p) => [p.id, p]) : []);
 /* ================= 기본 유틸 ================= */
 const KEY = 'personalQMS_v1';
@@ -1606,7 +1603,7 @@ let srvSeq = 0,
   srvBusy = null,
   srvAgain = false,
   srvTimer = null,
-  srvState = { ok: null, at: null, err: '', expired: false, pend: 0 },
+  srvState = { ok: null, at: null, err: '', pend: 0 },
   srvViewDirty = false;
 const SRV_SEP = '\u0001',
   srvKey = (c, id) => c + SRV_SEP + id;
@@ -1615,7 +1612,6 @@ const srvMark = (coll, id, rev) => {
   const o = srvLocal(coll, id);
   srvShadow.set(srvKey(coll, id), { rev, json: o == null ? 'null' : JSON.stringify(o) });
 };
-const srvCanAdmin = () => !!SRV && SRV.role === 'admin';
 async function srvApi(path, body) {
   let r;
   try {
@@ -1633,11 +1629,6 @@ async function srvApi(path, body) {
   try {
     j = await r.json();
   } catch (e) {}
-  if (r.status === 401) {
-    srvState.expired = true;
-    renderAlert();
-    throw new Error('로그인이 만료되었습니다');
-  }
   if (!r.ok) throw Object.assign(new Error((j && j.message) || '서버 오류 ' + r.status), { status: r.status });
   return j;
 }
@@ -1759,14 +1750,13 @@ function srvSync() {
       srvState.err = e.message;
       updateSaveInfo();
       renderAlert();
-      if (!srvState.expired) srvTimer = setTimeout(srvSync, ch.length ? 5000 : 15000);
+      srvTimer = setTimeout(srvSync, ch.length ? 5000 : 15000);
       return;
     }
     const wasDown = srvState.ok === false;
     srvState.ok = true;
     srvState.err = '';
     srvState.at = new Date();
-    srvState.expired = false;
     srvState.pend = 0;
     if (j.reload) {
       toast('변경이 많아 화면을 새로 불러옵니다');
@@ -1849,7 +1839,7 @@ function srvPersist() {
   updateSaveInfo();
   return Promise.resolve();
 }
-const srvUnsaved = () => !RO && (srvState.pend > 0 || (srvState.expired && srvCollect().length > 0));
+const srvUnsaved = () => !RO && srvState.pend > 0;
 // ---- 첨부 (사진 · 문서) ----
 const srvPhCache = new Map();
 async function srvPhotoGetMany(ids) {
@@ -1862,7 +1852,6 @@ async function srvPhotoGetMany(ids) {
   return ids.map((i) => srvPhCache.get(i)).filter(Boolean);
 }
 async function srvPhotoPut(recs) {
-  if (RO) throw new Error('조회 권한은 첨부할 수 없습니다');
   recs = (recs || []).filter((r) => r && r.id);
   let batch = [],
     size = 0;
@@ -1892,55 +1881,34 @@ async function srvPhotoAll() {
   return srvPhotoGetMany(j.ids || []);
 }
 // ---- 화면 ----
-async function srvLogout() {
-  try {
-    await srvSync();
-  } catch (e) {}
-  try {
-    await srvApi('/api/logout', {});
-  } catch (e) {}
-  location.href = '/login';
-}
-function srvAdminOnly() {
-  toast('관리자만 할 수 있습니다');
-}
 function srvPanel() {
-  const st = srvState,
-    R = { viewer: '조회', editor: '작성', admin: '관리자' };
+  const st = srvState;
   const btn = (lbl, fn, cls = '') => `<button class="b ${cls}" onclick="${fn}">${lbl}</button>`;
   return (
     sg(
-      '사내 서버',
+      '이 PC (QIS 프로그램)',
       sv(
         '연결',
-        '데이터는 사내 서버에 저장됩니다. 이 PC에는 남지 않습니다.',
+        '데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다 (메뉴 ‘파일 › 데이터 폴더 열기’).',
         `<span class="${st.ok === false ? 'bg bad' : 'bg ok'}">${st.ok === false ? '연결 끊김' : '연결됨'}</span> <span class="muted">${
           st.at ? '마지막 동기화 ' + loc(st.at.toISOString()) : ''
         }</span>`,
-      ) +
-        sv(
-          '로그인 사용자',
-          `${esc(SRV.name)} (${esc(SRV.user)}) · ${R[SRV.role] || SRV.role} 권한`,
-          `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btn(
-            '비밀번호 변경',
-            "location.href='/account'",
-          )}${btn('로그아웃', 'srvLogout()')}</span>`,
-        ),
+      ),
     ) +
     sg(
       '백업 · 변경 이력',
-      sv('서버 자동 백업', '매일 새벽 서버가 DB · 첨부를 백업 폴더에 저장합니다. 복원은 관리자가 서버에서 합니다.', '') +
+      sv('자동 백업', '하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다. 지금 백업 · 복원 · 가져오기는 메뉴 ‘파일 › 백업’에서 합니다.', '') +
         sv(
           '변경 이력',
-          '누가 · 언제 · 무엇을 바꿨는지 모든 저장 · 삭제가 기록됩니다.',
-          srvCanAdmin() ? btn('관리 화면 열기', "window.open('/admin','qisAdmin')", 'p') : '<span class="muted">관리자 화면에서 조회</span>',
+          '언제 · 무엇을 바꿨는지 모든 저장 · 삭제가 기록됩니다.',
+          btn('관리 화면 열기', "window.open('/admin','qisAdmin')", 'p'),
         ),
     ) +
     sg(
       '공유 · 내보내기',
       sv(
         '읽기 전용 공유',
-        '지금 데이터와 사진 · 첨부를 HTML 파일 하나로 만듭니다. 서버 밖으로 나가는 사본이니 받을 사람을 가려서 보내세요. 기준정보는 빼고 만듭니다. 사진이 많으면 파일이 큽니다.',
+        '지금 데이터와 사진 · 첨부를 HTML 파일 하나로 만듭니다. 밖으로 나가는 사본이니 받을 사람을 가려서 보내세요. 기준정보는 빼고 만듭니다. 사진이 많으면 파일이 큽니다.',
         btn('만들기 (사진 포함)', 'makeShareFile()'),
       ) +
         sv(
@@ -1978,7 +1946,7 @@ const bootReady = bootData().catch((e) => {
   dataReady = true;
 });
 function save() {
-  if (RO) return; // 공유본 · 조회 권한은 저장하지 않음
+  if (RO) return; // 공유본은 저장하지 않음
   if (!dataReady) {
     console.warn('데이터를 가져오기 전 저장 요청 — 무시');
     return;
@@ -2011,11 +1979,6 @@ function renderAlert() {
     return;
   }
   {
-    if (srvState.expired) {
-      b.style.display = 'flex';
-      b.innerHTML = `<span><b>로그인이 만료되었습니다.</b> 아직 서버에 보내지 못한 변경은 이 창에 남아 있습니다 — 창을 닫지 말고 다시 로그인하세요. 로그인하면 자동으로 저장됩니다.</span><span style="flex:1"></span><button class="b s p" onclick="window.open('/login','qisLogin')">다시 로그인</button><button class="b s" onclick="srvState.expired=false;srvSync()">저장 다시 시도</button>`;
-      return;
-    }
     if (srvState.ok === false) {
       b.style.display = 'flex';
       b.innerHTML = `<span>⚠ <b>서버에 연결할 수 없습니다</b> (${esc(srvState.err)}). ${
@@ -2041,17 +2004,13 @@ function updateSaveInfo() {
     if (e)
       e.textContent = loadFailed
         ? '⚠ 서버 연결 실패'
-        : st.expired
-          ? '⚠ 로그인 만료'
-          : st.ok === false
-            ? '⚠ 서버 연결 끊김'
-            : RO
-              ? '조회 권한 · 읽기 전용'
-              : (srvTimer || srvBusy) && st.pend
-                ? '서버에 저장 중…'
-                : t
-                  ? `서버 저장 ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`
-                  : '';
+        : st.ok === false
+          ? '⚠ 서버 연결 끊김'
+          : (srvTimer || srvBusy) && st.pend
+            ? '서버에 저장 중…'
+            : t
+              ? `서버 저장 ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`
+              : '';
     const l = $('#linkInfo');
     if (l) l.textContent = '';
   }
@@ -3641,10 +3600,10 @@ window.addEventListener('resize', () => {
 });
 /* ================= 화면 라우팅 ================= */
 const NAV_GRP = { dash: '업무', sup: '분석', copq: '분석', master: '관리', data: '관리' }; // 좌측 사이드바 그룹 머리글
-/* 좌측 사이드바 모드(창 너비 1400px 이상 · 휴대폰 화면 아님)면 머리글의 사용자 · 비밀번호 · 관리 · 로그아웃 · 저작권을 사이드바 맨 아래로 옮기고,
-   아니면 머리글의 원래 자리로 되돌림. 휴대폰 화면을 그리기 전에도 부름(06-mobile.js) — 안 그러면 사이드바와 함께 로그아웃 단추가 지워짐 */
+/* 좌측 사이드바 모드(창 너비 1400px 이상 · 휴대폰 화면 아님)면 머리글의 관리 · 저작권을 사이드바 맨 아래로 옮기고,
+   아니면 머리글의 원래 자리로 되돌림. 휴대폰 화면을 그리기 전에도 부름(06-mobile.js) — 안 그러면 사이드바와 함께 관리 단추가 지워짐 */
 const NAV_MQ = window.matchMedia ? window.matchMedia('(min-width:1400px)') : null; // css/25-renewal.css 의 사이드바 조건과 같은 값
-const NAV_FT_IDS = ['srvUser', 'hdrPw', 'hdrAdm', 'hdrOut', 'copyInfo'];
+const NAV_FT_IDS = ['hdrAdm', 'copyInfo'];
 const navSide = () => !!(NAV_MQ && NAV_MQ.matches) && !mobView();
 function navFoot() {
   const nav = $('#nav'),
@@ -3669,7 +3628,7 @@ function navFoot() {
     const bk = $('#hdrBk');
     NAV_FT_IDS.forEach((i) => {
       const e = find(i);
-      if (e && e.parentNode !== hd) hd.insertBefore(e, i === 'copyInfo' ? $('#srvUser') || bk : bk);
+      if (e && e.parentNode !== hd) hd.insertBefore(e, bk);
     });
     if (ft) ft.remove();
     window.__navFt = null;
@@ -3704,12 +3663,8 @@ const state = {
   supTo: today(),
   copqYear: today().slice(0, 4),
 };
-// 보이는 화면: 공유본은 협력사 품질 · 기준정보 · 설정을 숨김. 서버판은 관리자가 아니면 설정 · 백업을 숨김
-const RO_TABS = SHARE
-  ? ['dash', 'prog', 'issue', 'qrqc', 'defect', 'ncr', 'case', 'copq']
-  : !srvCanAdmin()
-    ? ['dash', 'prog', 'issue', 'qrqc', 'defect', 'ncr', 'case', 'sup', 'copq', 'master']
-    : TABS.map((t) => t[0]);
+// 보이는 화면: 공유본은 협력사 품질 · 기준정보 · 설정을 숨김
+const RO_TABS = SHARE ? ['dash', 'prog', 'issue', 'qrqc', 'defect', 'ncr', 'case', 'copq'] : TABS.map((t) => t[0]);
 function go(t) {
   // FAR 는 불량 관리 안의 보기 ‘귀책 조사 중’ — go('inv') 는 그 보기를 엶 (예전 메뉴 이름을 쓰는 곳과 맞춤)
   if (t === 'inv') {
@@ -11712,7 +11667,7 @@ function ncrFoot(m) {
     });
   if (id && m !== 'reply') B.push({ label: '전체 이력 · A3 보고서', fn: () => progOpen('ncr', id) }); // A3 는 진행 현황의 전체 이력에서 (건 종결 뒤)
   B.push({ label: '취소', fn: closeModal });
-  if (id && m === 'issue' && RO) B.push({ label: '통보서 출력', fn: () => printNotice(id) }); // 조회 권한: 저장 없이 출력만
+  if (id && m === 'issue' && RO) B.push({ label: '통보서 출력', fn: () => printNotice(id) }); // 공유본: 저장 없이 출력만
   if (m === 'issue')
     B.push({
       label: id ? '저장 후 통보서 출력' : '발행 후 통보서 출력',
@@ -16793,9 +16748,8 @@ async function makeShareFile() {
     `읽기 전용 공유 파일 ${(html.length / 1048576).toFixed(1)}MB를 만들었습니다 (사진 · 첨부 ${photos.length}개 포함)${noMaster ? ' (기준정보 제외)' : ''} — 메일 · Teams · 공유 폴더로 보내세요`,
   );
 }
-// 전체 백업 내려받기 (관리자) — 서버가 만든 백업 파일
+// 전체 백업 내려받기 — 서버가 만든 백업 파일
 function exportJSON() {
-  if (!srvCanAdmin()) return srvAdminOnly();
   location.href = '/api/admin/export?photos=1';
 }
 /* ================= 사진 (IndexedDB 저장) ================= */
@@ -21397,7 +21351,7 @@ function roSweep(root) {
 if (RO) {
   RO_FN.forEach((n) => {
     window[n] = function () {
-      toast(SRV ? '조회 권한은 수정 · 저장할 수 없습니다' : '읽기 전용 사본입니다 — 수정 · 저장할 수 없습니다');
+      toast('읽기 전용 사본입니다 — 수정 · 저장할 수 없습니다');
     };
   });
   ['editDefect', 'editNcr', 'editSup', 'editPart', 'editInv', 'editIca'].forEach((n) => {
@@ -21438,44 +21392,18 @@ if (RO) {
     .querySelector('nav')
     .insertAdjacentHTML(
       'afterend',
-      SRV
-        ? `<div class="roBar noprint">📖 <b>조회 권한</b> — ${esc(SRV.name)} · 보기 · 검색 · 출력만 됩니다. 작성 권한이 필요하면 관리자에게 요청하세요.</div>`
-        : `<div class="roBar noprint">📖 <b>읽기 전용 사본</b> — ${esc(m.company || '')} ${esc(m.by || '')} · 기준 <b>${esc(loc(m.created) || '-')}</b> · ver ${esc(m.ver || '')}${
+      `<div class="roBar noprint">📖 <b>읽기 전용 사본</b> — ${esc(m.company || '')} ${esc(m.by || '')} · 기준 <b>${esc(loc(m.created) || '-')}</b> · ver ${esc(m.ver || '')}${
             m.photos != null ? ` · 사진 ${m.photos}장` : ''
           }${m.noMaster ? ' · 기준정보 제외' : ''} <span class="muted">— 보기 · 검색 · 출력만 됩니다. 고친 내용은 저장되지 않습니다.</span></div>`,
     );
 }
-/* ---- 사내 서버 모드: 사용자 표시 · 관리자 전용 기능 ---- */
+/* ---- 서버 모드: 관리 단추 · 변경 받아오기 ---- */
 if (SRV) {
-  const R = { viewer: '조회', editor: '작성', admin: '관리자' };
   $('#hdrBk').insertAdjacentHTML(
     'beforebegin',
-    `<span class="noprint" id="srvUser" title="${esc(SRV.user)} · ${R[SRV.role] || ''} 권한" style="font-size:12px;opacity:.9"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg> ${esc(SRV.name)} <span style="opacity:.7">· ${R[SRV.role] || SRV.role}</span></span>` +
-      `<button class="b s noprint" id="hdrPw" onclick="location.href='/account'" title="내 비밀번호 바꾸기">비밀번호</button>` +
-      (srvCanAdmin()
-        ? `<button class="b s noprint" id="hdrAdm" onclick="window.open('/admin','qisAdmin')" title="사용자 · 변경 이력 · 백업">관리</button>`
-        : '') +
-      `<button class="b s noprint" id="hdrOut" onclick="srvLogout()">로그아웃</button>`,
+    `<button class="b s noprint" id="hdrAdm" onclick="window.open('/admin','qisAdmin')" title="변경 이력 · 백업">관리</button>`,
   );
   if (typeof navFoot === 'function') navFoot();
-  // 관리자 전용: 기준정보 삭제 · BOM 교체 · 설정
-  if (!srvCanAdmin())
-    [
-      'delSup',
-      'delPart',
-      'openBomImport',
-      'bomApply',
-      'bomClear',
-      'setS',
-      'setFx',
-      'setImpact',
-      'setLogo',
-      'clearLogo',
-      'setSign',
-      'clearSign',
-    ].forEach((n) => {
-      if (typeof window[n] === 'function') window[n] = srvAdminOnly;
-    });
   // 창이 닫혀 있다가 열리면 변경 받아오기, 작성 창을 닫으면 미뤄 둔 화면 갱신
   const _cm = window.closeModal;
   window.closeModal = async function (...a) {

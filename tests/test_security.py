@@ -15,7 +15,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from qis.app import create_app
-from qis.auth import Auth, AuthError
 from qis.config import Config
 from qis.db import open_db
 from qis.desktop import core, gui
@@ -95,9 +94,7 @@ class Win:
 def app_ctl(tmp_path, monkeypatch):
     c = gui.Controller(tmp_path / "QIS")
     c.cfg = core.desktop_config(c.data_dir)
-    core.set_lan_admin(c.cfg, "admin", "김선중", "Qadm2026x")
-    c.settings = core.DesktopSettings(mode="lan", lan_scope="local")
-    c.settings.save(c.data_dir)
+    c.cfg.port = core.free_port()
     c.lock.acquire()
     c._start_server()
     c.window = Win(c.runner.base_url + "/")
@@ -131,9 +128,8 @@ def test_bridge_refused_on_foreign_page(app_ctl):
     assert c.api.save_file("a.pdf", PDF) is None and not c.window.saved
     old = c.runner.base_url
     c.runner.stop()
-    c._start_server()                                                 # 복원 등으로 서버를 다시 켬 (포트 바뀜)
-    assert c.runner.base_url != old
-    c.window.url = old + "/"                                          # 예전 포트에 남은 창도 이 프로그램 것
+    c._start_server()                                                 # 복원 등으로 서버를 다시 켬
+    c.window.url = old + "/"                                          # 다시 켠 뒤에도 이 프로그램이 연 주소는 믿음
     assert c.api._ok("open_page") is True
     c.window.url = "http://127.0.0.1:1/"                              # 같은 PC라도 다른 포트는 남의 것
     assert c.api._ok("open_page") is False
@@ -166,78 +162,19 @@ def test_trusted_url(app_ctl):
         assert not c._trusted_url(u), u
 
 
-# ---------------------------------------------------------------- 로그인: IP 차단
-@pytest.fixture()
-def auth(tmp_path):
-    cfg = Config()
-    cfg.data_dir = tmp_path / "data"
-    cfg.data_dir.mkdir()
-    db = open_db(cfg)
-    a = Auth(db, cfg)
-    for i in range(6):
-        a.create_user(f"u{i}", f"사용자{i}", "editor", "Qpass2026x", must_change=False)
-    yield a, cfg
-    db.close()
-
-
-def test_ip_block_after_spraying(auth):
-    a, cfg = auth
-    limit = cfg.login_max_fail * Auth.IP_FAIL_FACTOR
-    n = 0
-    for i in range(limit):            # 여러 아이디를 돌아가며 (계정 잠금은 피하면서) 비밀번호 맞춰 보기
-        with pytest.raises(AuthError) as e:
-            a.login(f"u{i % 6}" if i % 7 else "nobody", "Wrong12345", ip="10.0.0.9")
-        n += 1
-        assert e.value.code in ("bad_login", "locked")
-    with pytest.raises(AuthError) as e:
-        a.login("u0", "Qpass2026x", ip="10.0.0.9")              # 맞는 비밀번호여도 이 주소는 잠시 차단
-    assert e.value.code == "ip_locked"
-    tok, u = a.login("u5", "Qpass2026x", ip="10.0.0.10")      # 다른 주소는 그대로
-    assert tok and u["username"] == "u5"
-
-
-def test_ip_block_expires(auth, monkeypatch):
-    a, cfg = auth
-    now = [1000.0]
-    monkeypatch.setattr("qis.auth.time.monotonic", lambda: now[0])
-    for _ in range(cfg.login_max_fail * Auth.IP_FAIL_FACTOR):
-        with pytest.raises(AuthError):
-            a.login("nobody", "x", ip="10.0.0.9")
-    with pytest.raises(AuthError):
-        a.login("u1", "Qpass2026x", ip="10.0.0.9")
-    now[0] += cfg.login_lock_minutes * 60 + 1
-    assert a.login("u1", "Qpass2026x", ip="10.0.0.9")[0]
-
-
-def test_ip_block_api(tmp_path):
-    cfg = Config()
-    cfg.data_dir = tmp_path / "data"
-    cfg.data_dir.mkdir()
-    db = open_db(cfg)
-    Auth(db, cfg).create_user("admin", "관리자", "admin", "Qadm2026x", must_change=False)
-    db.close()
-    c = TestClient(create_app(cfg, start_backup=False))
-    H = {"X-QIS": "1"}
-    for i in range(cfg.login_max_fail * Auth.IP_FAIL_FACTOR):
-        c.post("/api/login", json={"username": f"x{i}", "password": "nope"}, headers=H)
-    r = c.post("/api/login", json={"username": "admin", "password": "Qadm2026x"}, headers=H)
-    assert r.status_code == 400 and r.json()["error"] == "ip_locked"
-
-
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a, **k):
         return None
 
 
 # ---------------------------------------------------------------- 프로그램 창 표시는 로그인이 아님
-def test_window_cookie_does_not_log_in(tmp_path):
+def test_window_cookie_only_marks_the_window(tmp_path):
     data = tmp_path / "QIS"
     data.mkdir()
     cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "admin", "김선중", "Qadm2026x")
-    st = core.DesktopSettings(mode="lan", lan_scope="local")
-    core.prepare(cfg, st)
-    r = core.ServerRunner(cfg, st).start()
+    cfg.port = core.free_port()
+    core.prepare(cfg)
+    r = core.ServerRunner(cfg).start()
     try:
         op = urllib.request.build_opener(NoRedirect)
         try:
@@ -246,27 +183,12 @@ def test_window_cookie_does_not_log_in(tmp_path):
         except urllib.error.HTTPError as e:
             cookies = e.headers.get_all("set-cookie")
         assert [x for x in cookies if x.startswith("qis_win=")] and not [x for x in cookies if x.startswith("qis_sid=")]
+        # 표시 열쇠가 틀리면 거부
+        with pytest.raises(urllib.error.HTTPError) as e:
+            op.open(r.base_url + "/desktop/window?k=wrong", timeout=10)
+        assert e.value.code == 403
     finally:
         r.stop()
-    db = open_db(cfg)
-    try:
-        assert db.q1("SELECT COUNT(*) n FROM sessions")["n"] == 0        # 창을 열기만 해서는 세션이 생기지 않음
-    finally:
-        db.close()
-
-
-def test_lan_cookie_capped(tmp_path):
-    cfg = Config()
-    cfg.data_dir = tmp_path / "data"
-    cfg.data_dir.mkdir()
-    cfg.session_hours = 24 * 365
-    db = open_db(cfg)
-    Auth(db, cfg).create_user("admin", "관리자", "admin", "Qadm2026x", must_change=False)
-    db.close()
-    c = TestClient(create_app(cfg, start_backup=False))
-    r = c.post("/api/login", json={"username": "admin", "password": "Qadm2026x"}, headers={"X-QIS": "1"})
-    m = re.search(r"max-age=(\d+)", r.headers["set-cookie"], re.I)
-    assert m and int(m.group(1)) == 30 * 24 * 3600
 
 
 # ---------------------------------------------------------------- 화면: onclick 안의 글자
@@ -280,35 +202,22 @@ def test_no_html_escape_inside_js_handlers():
     assert not bad, bad
 
 
-def test_lan_info_warns_on_http():
-    from qis.desktop import pages
-    assert "암호화되지 않은" in pages.lan_info_page(["http://pc:8080"], 8080, True)
-    assert "암호화되지 않은" not in pages.lan_info_page(["https://pc:8080"], 8080, True, https=True)
-
-
 # ---------------------------------------------------------------- 요청 크기 제한 · 숫자 인자 오류 문구
 def _admin_client(tmp_path, **cfg_kw):
     cfg = Config(**cfg_kw)
     cfg.data_dir = tmp_path / "data"
     cfg.data_dir.mkdir()
-    db = open_db(cfg)
-    Auth(db, cfg).create_user("admin", "관리자", "admin", "Qadm2026x", must_change=False)
-    db.close()
-    c = TestClient(create_app(cfg, start_backup=False))
-    assert c.post("/api/login", json={"username": "admin", "password": "Qadm2026x"}, headers={"X-QIS": "1"}).status_code == 200
-    return c
+    return TestClient(create_app(cfg, start_backup=False))
 
 
 def test_request_size_limit(tmp_path):
     H = {"X-QIS": "1"}
     c = _admin_client(tmp_path, max_request_mb=0.001)   # 약 1KB
-    big = {"username": "a", "password": "x" * (17 * 1024)}
-    assert c.post("/api/login", json=big, headers=H).status_code == 413          # 로그인은 16KB
     r = c.post("/api/sync", json={"since": 0, "changes": [{"pad": "x" * 2000}]}, headers=H)
     assert r.status_code == 413 and r.json()["error"] == "too_large"
     r = c.post("/api/admin/import", json={"defects": [], "settings": {}, "pad": "x" * 2000}, headers=H)
     assert r.status_code == 200                                                   # 관리자 가져오기는 제한 없음
-    r = c.post("/api/login", content=iter([b'{"username":"a","password":"b"}']), headers=H)   # chunked — 길이 없음
+    r = c.post("/api/sync", content=iter([b'{"since":0,"changes":[]}']), headers=H)   # chunked — 길이 없음
     assert r.status_code == 411
 
 

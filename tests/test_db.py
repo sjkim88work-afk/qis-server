@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from qis.__main__ import main
-from qis.auth import Auth, AuthError
+from qis.auth import ensure_local_user
 from qis.config import Config
 from qis.db import DBConfigError, SqliteDB, db_ready, open_db, parse_db_url
 from qis.db.sqlite import SCHEMA_1
@@ -83,14 +83,11 @@ def test_opens_db_made_by_first_version(tmp_path):
     db.close()
 
 
-def test_username_case_insensitive(tmp_path):
+def test_local_user_row(tmp_path):
     db = open_db(cfg_at(tmp_path))
-    a = Auth(db, cfg_at(tmp_path))
-    u = a.create_user("Admin", "관리자", "admin", "Qadm2026x", must_change=False)
-    assert isinstance(u["id"], int)
-    with pytest.raises(AuthError):
-        a.create_user("ADMIN", "다른 사람", "editor", "Editor1234")
-    assert db.q1("SELECT id FROM users WHERE lower(username)=lower(?)", ("admin",))["id"] == u["id"]
+    u = ensure_local_user(db, "관리자")
+    assert isinstance(u["id"], int) and u["username"] == "local" and u["role"] == "admin"
+    assert ensure_local_user(db)["id"] == u["id"] and db.q1("SELECT COUNT(*) n FROM users")["n"] == 1
     db.close()
 
 

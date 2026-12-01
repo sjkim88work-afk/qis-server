@@ -1,27 +1,24 @@
-"""QIS 서버 명령.
+"""QIS 명령 (개발 · 점검용 — 평소에는 데스크톱 프로그램 python -m qis.desktop 을 쓴다).
 
-  python -m qis init      처음 설치: 데이터 폴더 · 설정 파일 · 첫 관리자 계정 만들기
-  python -m qis serve     서버 실행
-  python -m qis import 백업.json   기존 QIS 백업(사진 포함 가능)을 빈 서버로 가져오기
+  python -m qis init      데이터 폴더 · 설정 파일 만들기
+  python -m qis serve     서버만 실행 (127.0.0.1:port — 브라우저로 열기)
+  python -m qis import 백업.json   기존 QIS 백업(사진 포함 가능)을 빈 DB 로 가져오기
   python -m qis backup    지금 백업
-  python -m qis adduser   사용자 추가
-  python -m qis resetpw   비밀번호 초기화 (관리자 비밀번호를 잊었을 때)
-  python -m qis copydb 대상_db_url   지금 DB를 다른 빈 DB로 옮기기 (예: SQLite → PostgreSQL, 서버를 멈춘 뒤)
+  python -m qis restore 백업DB      백업 DB 파일로 복원 (프로그램을 끈 뒤)
+  python -m qis copydb 대상_db_url   지금 DB를 다른 빈 DB로 옮기기 (예: SQLite → PostgreSQL, 프로그램을 끈 뒤)
   python -m qis check     관계형 표 점검: 기록(원본)과 같은지 · 끊긴 연결 (--rebuild 로 다시 만들기)
-  python -m qis apikey add 이름 | list | revoke 이름표   연동용 열쇠 (/api/v1 조회 전용)
-  python -m qis set 항목 값   설정 바꾸기 (예: set host 127.0.0.1 — 이 PC 안에서만 받기, Tailscale 개인 사용)
+  python -m qis set 항목 값   설정 바꾸기 (예: set port 8090)
 
 데이터 폴더는 --data 또는 환경변수 QIS_DATA_DIR (기본: 실행 위치의 data)
 """
 from __future__ import annotations
 
 import argparse
-import getpass
 import json
 import sys
 
 from . import __version__
-from .auth import ROLES, Auth, AuthError
+from .auth import ensure_local_user
 from .backup import Backup
 from .config import load_config
 from .db import DBConfigError, db_ready, open_db
@@ -32,16 +29,6 @@ from .store import Store
 def _ask(prompt, default=""):
     v = input(f"{prompt}{f' [{default}]' if default else ''}: ").strip()
     return v or default
-
-
-def _pw(prompt="비밀번호"):
-    while True:
-        a = getpass.getpass(f"{prompt} (8자 이상, 영문+숫자): ")
-        b = getpass.getpass("한 번 더: ")
-        if a != b:
-            print("  두 번 입력한 비밀번호가 다릅니다")
-            continue
-        return a
 
 
 def _safe_console():
@@ -63,43 +50,29 @@ def main(argv=None):
 
 
 def _main(argv=None):
-    ap = argparse.ArgumentParser(prog="qis", description="QIS 품질정보시스템 서버 " + __version__)
+    ap = argparse.ArgumentParser(prog="qis", description="QIS 품질정보시스템 " + __version__)
     ap.add_argument("--data", help="데이터 폴더 (기본: ./data)")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("init", help="처음 설치")
-    p.add_argument("--admin", help="관리자 아이디")
-    p.add_argument("--name", help="관리자 이름")
-    p.add_argument("--password", help="관리자 비밀번호 (생략하면 입력 받음)")
+    p = sub.add_parser("init", help="데이터 폴더 · 설정 파일 만들기")
+    p.add_argument("--name", help="담당자 이름 (변경 이력에 남음 · 기본: PC 계정 이름)")
     p.add_argument("--port", type=int)
     p.add_argument("--company")
-    sub.add_parser("serve", help="서버 실행")
+    sub.add_parser("serve", help="서버만 실행 (127.0.0.1)")
     p = sub.add_parser("import", help="기존 QIS 백업 가져오기")
     p.add_argument("file")
-    p.add_argument("--by", help="가져오기 실행자 아이디 (기본: 첫 관리자)")
     sub.add_parser("backup", help="지금 백업")
-    p = sub.add_parser("restore", help="백업 DB 파일로 복원 (서버를 멈춘 뒤)")
+    p = sub.add_parser("restore", help="백업 DB 파일로 복원 (프로그램을 끈 뒤)")
     p.add_argument("file", help="backup/db/qis_YYYYMMDD_HHMM.sqlite")
     p.add_argument("--yes", action="store_true", help="확인 질문 없이 진행")
-    p = sub.add_parser("adduser", help="사용자 추가")
-    p.add_argument("username")
-    p.add_argument("--name", required=True)
-    p.add_argument("--role", choices=list(ROLES), default="editor")
-    p.add_argument("--password")
     p = sub.add_parser("set", help="설정 바꾸기 (data/qis.json)")
     p.add_argument("key")
     p.add_argument("value")
-    p = sub.add_parser("copydb", help="지금 DB를 다른 빈 DB로 옮기기 (서버를 멈춘 뒤)")
+    p = sub.add_parser("copydb", help="지금 DB를 다른 빈 DB로 옮기기 (프로그램을 끈 뒤)")
     p.add_argument("target", help="대상 db_url — postgresql://사용자:비밀번호@서버:5432/DB이름 또는 sqlite:///경로/qis.db")
     p.add_argument("--switch", action="store_true", help="옮긴 뒤 qis.json 의 db_url 을 대상으로 바꿈")
     p = sub.add_parser("check", help="관계형 표 점검")
     p.add_argument("--rebuild", action="store_true", help="표를 기록에서 전부 다시 만듦")
     p.add_argument("--json", action="store_true", help="결과를 JSON 으로 출력")
-    p = sub.add_parser("apikey", help="연동용 열쇠 (/api/v1 조회 전용)")
-    p.add_argument("action", choices=["add", "list", "revoke"])
-    p.add_argument("name", nargs="?", help="add: 열쇠 이름 (예: \"Power BI\") · revoke: 이름표 (list 의 첫 칸)")
-    p = sub.add_parser("resetpw", help="비밀번호 초기화")
-    p.add_argument("username")
-    p.add_argument("--password")
     a = ap.parse_args(argv)
 
     cfg = load_config(a.data)
@@ -112,21 +85,10 @@ def _main(argv=None):
             cfg.company = a.company
         cfg.save()
         db = open_db(cfg)
-        auth = Auth(db, cfg)
-        print(f"데이터 폴더: {cfg.data_dir} · DB: {db.describe()}")
-        if auth.user_count():
-            print("이미 사용자가 있습니다 — 설정 파일만 확인했습니다.")
-            return 0
-        username = a.admin or _ask("관리자 아이디", "admin")
-        name = a.name or _ask("관리자 이름", "관리자")
-        pw = a.password or _pw()
-        try:
-            auth.create_user(username, name, "admin", pw, must_change=False)
-        except AuthError as e:
-            print("오류:", e)
-            return 1
-        print(f"관리자 '{username}' 를 만들었습니다. {'설정 파일: ' + str(cfg.data_dir / 'qis.json') if first else ''}")
-        print("다음: python -m qis serve")
+        u = ensure_local_user(db, a.name)
+        db.close()
+        print(f"데이터 폴더: {cfg.data_dir} · 담당자: {u['name']}" + (f" · 설정 파일: {cfg.data_dir / 'qis.json'}" if first else ""))
+        print("다음: python -m qis.desktop  (또는 서버만: python -m qis serve)")
         return 0
 
     if a.cmd == "restore":
@@ -151,7 +113,7 @@ def _main(argv=None):
             print(f"  복원 전 DB 보관: {r['kept']}  ({', '.join(r['moved'])})")
         if r["files_filled"]:
             print(f"  백업 폴더에서 빠진 첨부 {r['files_filled']}개를 채웠습니다")
-        print("  서버를 다시 시작하고, 열려 있던 모든 사용자 화면은 새로고침(F5)하세요.")
+        print("  QIS 를 다시 여세요.")
         return 0
 
     if a.cmd == "set":
@@ -166,7 +128,7 @@ def _main(argv=None):
             return 1
         setattr(cfg, a.key, val)
         cfg.save()
-        print(f"{a.key}: {cur!r} → {val!r}  (서버를 다시 시작하면 적용)")
+        print(f"{a.key}: {cur!r} → {val!r}  (QIS 를 다시 열면 적용)")
         return 0
 
     if a.cmd == "serve":
@@ -175,28 +137,18 @@ def _main(argv=None):
         if not db_ready(cfg):
             print("먼저 python -m qis init 으로 설치하세요")
             return 1
-        kw = {}
-        if cfg.https:
-            kw.update(ssl_certfile=cfg.ssl_certfile, ssl_keyfile=cfg.ssl_keyfile)
-        print(f"QIS 서버 {__version__} — {'https' if cfg.https else 'http'}://{cfg.host}:{cfg.port}  (데이터: {cfg.data_dir})")
-        if cfg.host in ("127.0.0.1", "localhost"):
-            print("  이 PC 안에서만 접속을 받습니다 (다른 PC · 사내망 접속 차단). 핸드폰은 Tailscale 주소로 접속하세요.")
-        uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port, log_level="info", proxy_headers=False, **kw)
+        print(f"QIS {__version__} — http://127.0.0.1:{cfg.port}  (데이터: {cfg.data_dir}) · 이 PC 안에서만 열립니다")
+        uvicorn.run(create_app(cfg), host="127.0.0.1", port=cfg.port, log_level="info", proxy_headers=False)
         return 0
 
     if a.cmd == "copydb":
         return _copydb(cfg, a)
 
     db = open_db(cfg)
-    auth = Auth(db, cfg)
     store = Store(db, cfg)
 
     if a.cmd == "import":
-        by = db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (a.by,)) if a.by else \
-            db.q1("SELECT * FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1")
-        if not by:
-            print("가져오기를 실행할 관리자 계정이 없습니다 — 먼저 init")
-            return 1
+        by = ensure_local_user(db)
         with open(a.file, encoding="utf-8") as f:
             data = json.load(f)
         photos = data.pop("photos", None)
@@ -217,36 +169,6 @@ def _main(argv=None):
                       "사진 포함 백업이나 사진·첨부 폴더로 채우세요")
         print("가져왔습니다:", ", ".join(f"{k} {v}" for k, v in cnt.items()))
         return 0
-
-    if a.cmd == "apikey":
-        from .apikeys import ApiKeys
-        ks = ApiKeys(db)
-        if a.action == "list":
-            rows = ks.list()
-            for k in rows:
-                state = "폐기 " + k["revoked_at"][:10] if k["revoked_at"] else "사용 중"
-                print(f"{k['id']}  {k['name']}  · 만든 날 {(k['created_at'] or '')[:10]} · 마지막 사용 {(k['last_used'] or '-')[:16]} · {state}")
-            if not rows:
-                print("열쇠가 없습니다 — python -m qis apikey add \"이름\"")
-            return 0
-        if not a.name:
-            print("이름을 주세요 — add: 열쇠 이름 · revoke: 이름표")
-            return 1
-        if a.action == "add":
-            try:
-                k = ks.create(a.name)
-            except ValueError as e:
-                print("오류:", e)
-                return 1
-            print(f"열쇠를 만들었습니다 — {k['name']} (이름표 {k['id']})")
-            print("  " + k["token"])
-            print("이 열쇠는 지금만 보입니다. 안전한 곳에 적어 두세요. 요청 헤더:  Authorization: Bearer <열쇠>")
-            return 0
-        if ks.revoke(a.name):
-            print("폐기했습니다 — 이 열쇠로는 더 이상 읽을 수 없습니다")
-            return 0
-        print("없는 이름표이거나 이미 폐기한 열쇠입니다 (python -m qis apikey list)")
-        return 1
 
     if a.cmd == "check":
         if a.rebuild:
@@ -274,27 +196,6 @@ def _main(argv=None):
         print("백업 완료:", info["dir"], info["db"], f"첨부 {info['files_copied']}개 복사")
         return 0
 
-    if a.cmd == "adduser":
-        try:
-            u = auth.create_user(a.username, a.name, a.role, a.password or _pw())
-        except AuthError as e:
-            print("오류:", e)
-            return 1
-        print(f"추가: {u['name']} ({u['username']}) · {u['roleName']} — 첫 로그인 때 비밀번호를 바꾸게 됩니다")
-        return 0
-
-    if a.cmd == "resetpw":
-        u = db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (a.username,))
-        if not u:
-            print("없는 아이디입니다")
-            return 1
-        try:
-            auth.reset_password(u["id"], a.password or _pw("새 비밀번호"), by=None)
-        except AuthError as e:
-            print("오류:", e)
-            return 1
-        print("초기화했습니다 — 다음 로그인 때 비밀번호를 바꾸게 됩니다")
-        return 0
     return 0
 
 
@@ -302,12 +203,12 @@ def _copydb(cfg, a):
     import copy
     from .db import parse_db_url
     from .db.copy import CopyError, copy_db
-    from .launcher import _is_qis
+    from .restore import server_running
     if not db_ready(cfg):
         print("옮길 DB가 없습니다 — 데이터 폴더(--data)를 확인하세요")
         return 1
-    if _is_qis(cfg) is True:
-        print("서버가 실행 중입니다 — 서버를 멈춘 뒤 다시 하세요 (옮기는 동안 바뀐 내용이 빠질 수 있습니다)")
+    if server_running(cfg):
+        print("QIS 가 켜져 있습니다 — 끈 뒤 다시 하세요 (옮기는 동안 바뀐 내용이 빠질 수 있습니다)")
         return 1
     tcfg = copy.copy(cfg)
     tcfg.db_url = a.target
@@ -329,7 +230,7 @@ def _copydb(cfg, a):
     if a.switch:
         cfg.db_url = a.target
         cfg.save()
-        print("qis.json 의 db_url 을 대상으로 바꿨습니다. 서버를 다시 시작하세요 — 모든 사용자는 다시 로그인합니다.")
+        print("qis.json 의 db_url 을 대상으로 바꿨습니다. QIS 를 다시 여세요.")
     else:
         print("아직 설정은 바꾸지 않았습니다. 대상 DB를 쓰려면: python -m qis set db_url \"<대상 db_url>\"  (또는 환경변수 QIS_DB_URL)")
     print("원본 DB는 그대로 있습니다 — 확인이 끝날 때까지 지우지 마세요.")

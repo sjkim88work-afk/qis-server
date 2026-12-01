@@ -1,9 +1,9 @@
 /* ================= 화면 라우팅 ================= */
 const NAV_GRP = { dash: '업무', sup: '분석', copq: '분석', master: '관리', data: '관리' }; // 좌측 사이드바 그룹 머리글
-/* 좌측 사이드바 모드(창 너비 1400px 이상 · 휴대폰 화면 아님)면 머리글의 사용자 · 비밀번호 · 관리 · 로그아웃 · 저작권을 사이드바 맨 아래로 옮기고,
-   아니면 머리글의 원래 자리로 되돌림. 휴대폰 화면을 그리기 전에도 부름(06-mobile.js) — 안 그러면 사이드바와 함께 로그아웃 단추가 지워짐 */
+/* 좌측 사이드바 모드(창 너비 1400px 이상 · 휴대폰 화면 아님)면 머리글의 관리 · 저작권을 사이드바 맨 아래로 옮기고,
+   아니면 머리글의 원래 자리로 되돌림. 휴대폰 화면을 그리기 전에도 부름(06-mobile.js) — 안 그러면 사이드바와 함께 관리 단추가 지워짐 */
 const NAV_MQ = window.matchMedia ? window.matchMedia('(min-width:1400px)') : null; // css/25-renewal.css 의 사이드바 조건과 같은 값
-const NAV_FT_IDS = ['srvUser', 'hdrPw', 'hdrAdm', 'hdrOut', 'copyInfo'];
+const NAV_FT_IDS = ['hdrAdm', 'copyInfo'];
 const navSide = () => !!(NAV_MQ && NAV_MQ.matches) && !mobView();
 function navFoot() {
   const nav = $('#nav'),
@@ -28,7 +28,7 @@ function navFoot() {
     const bk = $('#hdrBk');
     NAV_FT_IDS.forEach((i) => {
       const e = find(i);
-      if (e && e.parentNode !== hd) hd.insertBefore(e, i === 'copyInfo' ? $('#srvUser') || bk : bk);
+      if (e && e.parentNode !== hd) hd.insertBefore(e, bk);
     });
     if (ft) ft.remove();
     window.__navFt = null;
@@ -63,12 +63,8 @@ const state = {
   supTo: today(),
   copqYear: today().slice(0, 4),
 };
-// 보이는 화면: 공유본은 협력사 품질 · 기준정보 · 설정을 숨김. 서버판은 관리자가 아니면 설정 · 백업을 숨김
-const RO_TABS = SHARE
-  ? ['dash', 'prog', 'issue', 'qrqc', 'defect', 'ncr', 'case', 'copq']
-  : !srvCanAdmin()
-    ? ['dash', 'prog', 'issue', 'qrqc', 'defect', 'ncr', 'case', 'sup', 'copq', 'master']
-    : TABS.map((t) => t[0]);
+// 보이는 화면: 공유본은 협력사 품질 · 기준정보 · 설정을 숨김
+const RO_TABS = SHARE ? ['dash', 'prog', 'issue', 'qrqc', 'defect', 'ncr', 'case', 'copq'] : TABS.map((t) => t[0]);
 function go(t) {
   // FAR 는 불량 관리 안의 보기 ‘귀책 조사 중’ — go('inv') 는 그 보기를 엶 (예전 메뉴 이름을 쓰는 곳과 맞춤)
   if (t === 'inv') {

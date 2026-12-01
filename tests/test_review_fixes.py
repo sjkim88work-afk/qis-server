@@ -1,6 +1,6 @@
 """점검(2026-11-04) 결과 수정 확인: python -m pytest -q
 
-1-2 첨부 덮어쓰기 · 휴지통 · 1-3 복원(WAL) · 1-6 출력 인코딩 · 1-7 내보내기 잘림 · 2-9 권한
+1-2 첨부 덮어쓰기 · 휴지통 · 1-3 복원(WAL) · 1-6 출력 인코딩 · 1-7 내보내기 잘림
 """
 import json
 import os
@@ -64,7 +64,7 @@ def test_export_includes_all_photos(env):
     app, cfg = env
     ad = client(app, "admin", "Qadm2026x")
     db = app.state.db
-    admin = db.q1("SELECT * FROM users WHERE username='admin'")
+    admin = app.state.user
     fs = Files(db, cfg)
     for i in range(0, 620, 50):
         fs.put_many(admin, [photo(f"p{j:04d}") for j in range(i, min(i + 50, 620))])
@@ -73,15 +73,6 @@ def test_export_includes_all_photos(env):
 
 
 # ---- 2-9 권한 ----
-def test_viewer_cannot_read_user_history(env):
-    app, _ = env
-    vw = client(app, "lee", "Viewer1234")
-    ad = client(app, "admin", "Qadm2026x")
-    assert vw.get("/api/history?coll=users&id=1").status_code == 403
-    assert ad.get("/api/history?coll=users&id=1").status_code == 200
-    assert vw.get("/api/history?coll=defects&id=d1").status_code == 200
-
-
 # ---- 1-3 복원 ----
 def make_cfg(tmp_path):
     c = Config()

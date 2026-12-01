@@ -1,4 +1,4 @@
-"""화면 시험 공통 — 서버 띄우기 · 로그인 · 검사 기록 · 화면이 조용해질 때까지 기다리기"""
+"""화면 시험 공통 — 서버 띄우기 · 창 열기 · 검사 기록 · 화면이 조용해질 때까지 기다리기"""
 import json
 import os
 import shutil
@@ -66,17 +66,14 @@ def logform(pg):
         pg.wait_for_selector("#lgText")
 
 
-def login(b, user, pw):
+def open_window(b):
+    """QIS 창 하나 (로그인 없음 — 모두 같은 로컬 사용자)."""
     ctx = b.new_context(viewport={"width": 1400, "height": 900}, accept_downloads=True, bypass_csp=True)
     ctx.add_init_script(BUSY_JS)
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL + "/")
-    pg.fill("#u", user)
-    pg.fill("#p", pw)
-    pg.click("#b")
-    pg.wait_for_url(URL + "/**")
     pg.wait_for_function("typeof dataReady!=='undefined'&&dataReady")
     settle(pg, 1200)
     pg._errs = errs
@@ -84,18 +81,16 @@ def login(b, user, pw):
 
 
 class Ctx:
-    """시험 한 번의 공통 상태 — 서버 · 브라우저 · 사용자 화면 3개 (A 작성 · B 관리자 · C 조회)"""
+    """시험 한 번의 공통 상태 — 서버 · 브라우저 · 창 3개 (A · B · C — 모두 같은 로컬 사용자, 여러 창 동시 사용 확인용)"""
     A = B = C = b = srv = tmp = env = None
 
 
 def setup_server(seed_path):
     c = Ctx()
     c.tmp = tmp = tempfile.mkdtemp(prefix="qis_e2e_")
-    c.env = env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT), "QIS_HOST": "127.0.0.1"}
-    r = run("init", "--admin", "admin", "--name", "관리자", "--password", "Qadm2026x", "--company", "한빛오토", env=env)
+    c.env = env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT)}
+    r = run("init", "--name", "김작성", "--company", "한빛오토", env=env)
     ok(r.returncode == 0, "init: " + r.stdout.strip().splitlines()[-1])
-    run("adduser", "kim", "--name", "김작성", "--role", "editor", "--password", "Qk1m2026a", env=env)
-    run("adduser", "lee", "--name", "이조회", "--role", "viewer", "--password", "Ql3e2026a", env=env)
     seed = json.load(open(seed_path, encoding="utf-8"))
     px = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
     seed["photos"] = [{"id": "ph1", "name": "a.png", "data": px, "thumb": px, "createdAt": "2026-10-20"}]
@@ -109,34 +104,15 @@ def setup_server(seed_path):
 
 
 def setup_users(c, b):
-    """처음 로그인(비밀번호 변경 강제)을 거친 뒤 사용자 화면 3개를 엶"""
+    """창 3개를 엶 (로그인 없음)."""
     c.b = b
-    # --- 처음 로그인: 비밀번호 변경 강제 ---
-    ctx = b.new_context()
-    pg = ctx.new_page()
+    pg = b.new_page()
     pg.goto(URL + "/")
-    ok(pg.url.endswith("/login"), "로그인 안 하면 로그인 화면")
-    pg.fill("#u", "kim"); pg.fill("#p", "틀림123a"); pg.click("#b")
-    try:
-        pg.wait_for_function("()=>document.querySelector('#e').innerText.includes('맞지 않습니다')", timeout=8000)      # 비밀번호 확인이 느린 실행기에서도 기다림
-    except Exception:
-        pass
-    ok("맞지 않습니다" in pg.inner_text("#e"), "틀린 비밀번호 안내")
-    pg.fill("#p", "Qk1m2026a"); pg.click("#b"); pg.wait_for_url("**/account?first=1")
-    ok(pg.is_visible("#first"), "처음 로그인 → 비밀번호 변경 화면")
-    pg.fill("#o", "Qk1m2026a"); pg.fill("#n", "Qk1m2026b"); pg.fill("#n2", "Qk1m2026b"); pg.click("#b")
-    pg.wait_for_url(URL + "/", timeout=5000)
-    ok(True, "비밀번호 바꾸면 QIS로")
-    ctx.close()
-    # lee 도 비밀번호 변경
-    ctx = b.new_context(); pg = ctx.new_page(); pg.goto(URL + "/login")
-    pg.fill("#u", "lee"); pg.fill("#p", "Ql3e2026a"); pg.click("#b"); pg.wait_for_url("**/account?first=1")
-    pg.fill("#o", "Ql3e2026a"); pg.fill("#n", "Ql3e2026b"); pg.fill("#n2", "Ql3e2026b"); pg.click("#b"); pg.wait_for_url(URL + "/")
-    ctx.close()
-
-    c.A = login(b, "kim", "Qk1m2026b")      # 작성
-    c.B = login(b, "admin", "Qadm2026x")    # 관리자
-    c.C = login(b, "lee", "Ql3e2026b")      # 조회
+    ok(pg.url == URL + "/" and pg.locator("#qisServer").count() == 1, "로그인 없이 바로 QIS 화면")
+    pg.close()
+    c.A = open_window(b)
+    c.B = open_window(b)
+    c.C = open_window(b)
     c.A.evaluate("()=>{window.askConfirm=async()=>true}")      # A 화면은 확인 창을 자동 승인 (확인 창 자체를 보는 시험은 그 안에서 바꿨다가 되돌림)
 
 

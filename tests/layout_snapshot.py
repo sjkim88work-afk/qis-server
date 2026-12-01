@@ -58,8 +58,8 @@ def take(out_path):
     from playwright.sync_api import sync_playwright
     res, errs = {}, []
     with tempfile.TemporaryDirectory() as tmp:
-        env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT), "QIS_HOST": "127.0.0.1"}
-        for a in (["init", "--admin", "admin", "--name", "관리자", "--password", "Qadm2026x", "--company", "한빛오토"], ["import", "tests/sample_backup.json"]):
+        env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT)}
+        for a in (["init", "--name", "관리자", "--company", "한빛오토"], ["import", "tests/sample_backup.json"]):
             r = subprocess.run([sys.executable, "-m", "qis", *a], cwd=ROOT, env=env, capture_output=True, text=True)
             if r.returncode:
                 print(r.stdout, r.stderr)
@@ -71,8 +71,7 @@ def take(out_path):
                 ctx = b.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
                 pg = ctx.new_page()
                 pg.on("pageerror", lambda e: errs.append(str(e)))
-                pg.goto(URL + "/login"); pg.fill("#u", "admin"); pg.fill("#p", "Qadm2026x"); pg.click("button[type=submit]")
-                pg.wait_for_url(URL + "/")
+                pg.goto(URL + "/")
                 pg.wait_for_function("typeof dataReady!=='undefined'&&dataReady")
                 pg.wait_for_timeout(800)
                 seed = pg.evaluate(SEED)

@@ -16,7 +16,6 @@ from datetime import datetime
 from pathlib import Path
 
 from .db import DB, now
-from .store import Forbidden
 
 # 첨부 id: 영문 · 숫자로 시작, 영문 · 숫자 · _ · - 만 (경로 · Windows 특수 문자 차단)
 FILE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
@@ -113,8 +112,6 @@ class Files:
         return {"referenced": len(refs), "missing": out}
 
     def put_many(self, user, recs: list[dict], ip=None) -> int:
-        if user["role"] == "viewer":
-            raise Forbidden("조회 권한은 첨부할 수 없습니다")
         lim = self.cfg.max_file_mb * 1048576
         n = 0
         for r in recs:
@@ -177,8 +174,6 @@ class Files:
         return n
 
     def delete_many(self, user, ids: list[str], ip=None) -> int:
-        if user["role"] == "viewer":
-            raise Forbidden("조회 권한은 첨부를 지울 수 없습니다")
         n = 0
         with self.db.tx() as c:
             for fid in ids:

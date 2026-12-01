@@ -30,14 +30,14 @@
    ```
    .venv\Scripts\pip install -r requirements-postgres.txt
    ```
-3. 데이터를 옮깁니다. 기록 · 이전 버전 · 변경 이력 · 사용자(비밀번호 포함) · 변경 순번을 그대로 복사하고, 표마다 건수를 원본과 비교합니다.
+3. 데이터를 옮깁니다. 기록 · 이전 버전 · 변경 이력 · 변경 순번을 그대로 복사하고, 표마다 건수를 원본과 비교합니다.
    ```
    .venv\Scripts\python -m qis copydb "postgresql://qis_app:비밀번호@DB서버:5432/qis" --switch
    ```
    - 대상 DB는 비어 있어야 합니다. 건수가 다르면 아무것도 옮기지 않습니다.
    - `--switch`를 주면 `data\qis.json`의 `db_url`을 새 주소로 바꿉니다.
    - 비밀번호를 설정 파일에 두지 않으려면 `--switch`를 빼고, 서버를 시작할 때 환경변수 `QIS_DB_URL`로 주소를 넘깁니다.
-4. 서버를 시작합니다. 모든 사용자는 다시 로그인합니다.
+4. 서버를 시작합니다.
 5. 확인이 끝날 때까지 원래 `data\qis.db`는 지우지 않습니다.
 
 **되돌리기:** 서버를 멈추고 `python -m qis set db_url ""`을 실행하면 원래 `qis.db`를 다시 씁니다. 옮긴 뒤에 입력한 내용까지 가져오려면 `qis.db`를 다른 이름으로 바꾼 다음 `python -m qis copydb sqlite:///qis.db --switch`를 실행합니다.

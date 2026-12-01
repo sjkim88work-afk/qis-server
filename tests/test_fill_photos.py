@@ -50,5 +50,3 @@ def test_missing_and_fill(env):
     assert [x["id"] for x in m["missing"]] == ["ph2"]
     got = c.post("/api/files/get", json={"ids": ["ph1"]}, headers=H).json()["files"]
     assert got and got[0]["data"] == JPG
-    # 조회 권한은 못 봄
-    assert client(app, "lee", "Viewer1234").get("/api/admin/photos/missing").status_code == 403

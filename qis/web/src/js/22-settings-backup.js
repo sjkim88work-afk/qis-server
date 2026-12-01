@@ -467,8 +467,7 @@ async function makeShareFile() {
     `읽기 전용 공유 파일 ${(html.length / 1048576).toFixed(1)}MB를 만들었습니다 (사진 · 첨부 ${photos.length}개 포함)${noMaster ? ' (기준정보 제외)' : ''} — 메일 · Teams · 공유 폴더로 보내세요`,
   );
 }
-// 전체 백업 내려받기 (관리자) — 서버가 만든 백업 파일
+// 전체 백업 내려받기 — 서버가 만든 백업 파일
 function exportJSON() {
-  if (!srvCanAdmin()) return srvAdminOnly();
   location.href = '/api/admin/export?photos=1';
 }

@@ -1,15 +1,15 @@
 """/api/v1 — 조회 전용 API (다른 시스템 연동 · 집계용). 자세한 설명: docs/API_v1.md
 
-· 인증: 연동용 열쇠(Authorization: Bearer qis_…) 또는 로그인 세션(브라우저)
+· 인증 없음 — 서버가 이 PC(127.0.0.1) 에서만 열리므로 같은 PC 의 엑셀 · Power BI 가 바로 읽는다
 · 읽기만 한다. 저장은 화면(/api/sync)으로만 — 규칙 확인 · 변경 이력 · 동시 수정 처리가 거기에 있음
 · 응답은 관계형 표의 열 이름 그대로 (snake_case). 목록은 {items, total, limit, offset}
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 
 from .. import __version__
-from .deps import COOKIE, st
+from .deps import st
 
 router = APIRouter(prefix="/api/v1")
 
@@ -27,19 +27,8 @@ ENDPOINTS = {
 
 
 def reader(request: Request):
-    """연동용 열쇠 또는 로그인 세션. 누가 읽는지 {kind, name} 을 돌려준다."""
-    h = request.headers.get("authorization") or ""
-    if h[:7].lower() == "bearer ":
-        k = st(request).apikeys.verify(h[7:].strip())
-        if not k:
-            raise HTTPException(401, "열쇠가 맞지 않거나 폐기됐습니다")
-        return {"kind": "apikey", "name": k["name"]}
-    s = st(request).auth.session_user(request.cookies.get(COOKIE))
-    if not s:
-        raise HTTPException(401, "연동용 열쇠(Authorization: Bearer …) 또는 로그인이 필요합니다")
-    if s[0]["must_change"]:
-        raise HTTPException(403, "비밀번호를 먼저 바꿔 주세요")
-    return {"kind": "user", "name": s[0]["name"]}
+    """누가 읽는지 {kind, name} — 로그인이 없으니 항상 로컬 사용자."""
+    return {"kind": "local", "name": st(request).user["name"]}
 
 
 def _q(request: Request):

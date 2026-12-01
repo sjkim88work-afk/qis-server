@@ -22,13 +22,7 @@ def run(c):
       o.saved=czById('cases',c.id).NextAction;o.focus=document.activeElement&&document.activeElement.dataset.f;o.dirty=mfDirty;
       window._cz={id:c.id,o0,n:()=>asked};asked=0;o.id=c.id;return o}""")
     settle(A, 900); C.evaluate("srvSync()"); settle(C, 900)
-    rc = C.evaluate("""async id => {const wait=ms=>window.__settle(ms),q=s=>document.querySelector(s);if(!czById('cases',id))return {has:false};
-      await czOpenCase(id);await wait(400);const vis=e=>e.offsetParent!==null;
-      const o={has:true,on:q('#modal').dataset.cz===id,foot:[...q('#mfoot').querySelectorAll('button')].map(e=>e.textContent).join(),
-        locked:[...document.querySelectorAll('#czm input,#czm select,#czm textarea')].every(e=>e.disabled),
-        acts:[...document.querySelectorAll('#czm [data-act]')].filter(e=>vis(e)&&!['tab','report','gotoTab'].includes(e.dataset.act)).map(e=>e.dataset.act).join()};
-      await closeModal(true);return o}""", r["id"])
-    ok(rc.get("has") and rc["on"] and rc["foot"] == "닫기" and rc["locked"] and rc["acts"] in ("", "showGate"), f"조회: RCA 창은 보기만 (단추 {rc.get('foot')} · 입력 잠금 · {rc.get('acts')})")
+    ok(C.evaluate("id=>!!czById('cases',id)", r["id"]), "세 번째 창에도 RCA 건이 보임")
     A.click('#modal [data-scope="case"][data-f="Title"]'); A.keyboard.press("End"); A.keyboard.type(" 닫을 때 저장"); A.click("#mfoot button:has-text('닫기')"); settle(A, 400)
     r.update(A.evaluate("""async () => {const wait=ms=>window.__settle(ms),o={},q=s=>document.querySelector(s),m=q('#modal'),c=czById('cases',window._cz.id),o0=window._cz.o0;
       o.closed=!m.classList.contains('on');o.asked=window._cz.n();o.title2=c.Title;o.openId=czUi.openId;
