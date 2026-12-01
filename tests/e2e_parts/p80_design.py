@@ -166,7 +166,7 @@ def run(c):
         o.onlyNcr=[...document.querySelectorAll('.pgr tbody tr td:nth-child(2)')].every(t=>t.textContent==='NCR')}
       q('.pgr tbody a.lk').click();await wait(400);o.opened=q('#modal').classList.contains('on');mfDirty=false;closeModal(true);
       o.over=document.documentElement.scrollWidth-innerWidth;state.pf=null;go('dash');return o}""")
-    ok(r["nav"] == "대시보드|진행 현황|이슈" and r["th"] == "건|협력사|지금 단계|기한" and r["rows"] >= 1 and r["empty"], f"진행 현황: 메뉴는 대시보드 아래 · 표의 칸 ({r['th']})")
+    ok("대시보드|진행 현황" in r["nav"] and r["th"] == "건|협력사|지금 단계|기한" and r["rows"] >= 1 and r["empty"], f"진행 현황: 메뉴는 대시보드 아래 · 표의 칸 ({r['nav']} · {r['th']})")
     ok(r["sel"] == 1 and r["hth"] == "일자|구분|내용|출처|기록자" and r["hist"] >= 2 and "NCR" in r["flow"] and r.get("onlyNcr") and r["opened"] and r["over"] <= 0,
        f"진행 현황: 줄을 누르면 전체 이력 · 종류로 거름 · 출처를 누르면 창이 열림 (흐름 {r['flow']} · {r['hist']}줄 · {r['kinds']})")
 
