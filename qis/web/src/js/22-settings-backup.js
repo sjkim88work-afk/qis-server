@@ -165,7 +165,7 @@ function renderData() {
         '회사 로고',
         'PNG(투명 배경)·SVG 권장. 상단 바, 대시보드 보고서, 부적합 통보서, 8D 보고서에 표시됩니다.',
         `<div class="logoprev" style="width:200px;height:70px">${
-          S.logo ? `<img src="${S.logo}" alt="로고" style="max-width:180px;max-height:60px">` : '<span class="muted">로고 없음</span>'
+          S.logo ? `<img src="${esc(S.logo)}" alt="로고" style="max-width:180px;max-height:60px">` : '<span class="muted">로고 없음</span>'
         }</div>
       <div style="display:flex;flex-direction:column;gap:6px"><label class="b p" style="cursor:pointer;text-align:center">파일 선택<input type="file" accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp" style="display:none" onchange="setLogo(this.files[0]);this.value=''"></label>${
         S.logo ? btn('삭제', 'clearLogo()', 'd') : ''

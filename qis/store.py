@@ -419,11 +419,15 @@ class Store:
         if to:
             w.append("ts<?")
             a.append(to + "T99")
+        try:
+            before_id, limit = int(before_id or 0), int(limit)
+        except (TypeError, ValueError):
+            raise ValueError("before · limit 은 숫자여야 합니다") from None
         if before_id:
             w.append("id<?")
-            a.append(int(before_id))
+            a.append(before_id)
         sql = "SELECT * FROM audit" + (" WHERE " + " AND ".join(w) if w else "") + " ORDER BY id DESC LIMIT ?"
-        rows = self.db.q(sql, (*a, min(int(limit), 1000)))
+        rows = self.db.q(sql, (*a, min(limit, 1000)))
         return [{**dict(r), "detail": json.loads(r["detail"]) if r["detail"] else None,
                  "collName": COLL_NAME.get(r["coll"] or "", r["coll"])} for r in rows]
 

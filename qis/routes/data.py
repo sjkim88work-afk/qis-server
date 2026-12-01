@@ -24,7 +24,11 @@ async def sync(request: Request, user=Depends(current)):
     if ch and user["role"] == "viewer":
         raise Forbidden("조회 권한은 저장할 수 없습니다")
     since = b.get("since")
-    return st(request).store.sync(user, int(since) if since is not None else None, ch, ip=ip_of(request))
+    try:
+        since = int(since) if since is not None else None
+    except (TypeError, ValueError):
+        raise ValueError("요청 형식이 올바르지 않습니다") from None
+    return st(request).store.sync(user, since, ch, ip=ip_of(request))
 
 
 @router.post("/files/get")

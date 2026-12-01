@@ -284,3 +284,49 @@ def test_lan_info_warns_on_http():
     from qis.desktop import pages
     assert "암호화되지 않은" in pages.lan_info_page(["http://pc:8080"], 8080, True)
     assert "암호화되지 않은" not in pages.lan_info_page(["https://pc:8080"], 8080, True, https=True)
+
+
+# ---------------------------------------------------------------- 요청 크기 제한 · 숫자 인자 오류 문구
+def _admin_client(tmp_path, **cfg_kw):
+    cfg = Config(**cfg_kw)
+    cfg.data_dir = tmp_path / "data"
+    cfg.data_dir.mkdir()
+    db = open_db(cfg)
+    Auth(db, cfg).create_user("admin", "관리자", "admin", "Qadm2026x", must_change=False)
+    db.close()
+    c = TestClient(create_app(cfg, start_backup=False))
+    assert c.post("/api/login", json={"username": "admin", "password": "Qadm2026x"}, headers={"X-QIS": "1"}).status_code == 200
+    return c
+
+
+def test_request_size_limit(tmp_path):
+    H = {"X-QIS": "1"}
+    c = _admin_client(tmp_path, max_request_mb=0.001)   # 약 1KB
+    big = {"username": "a", "password": "x" * (17 * 1024)}
+    assert c.post("/api/login", json=big, headers=H).status_code == 413          # 로그인은 16KB
+    r = c.post("/api/sync", json={"since": 0, "changes": [{"pad": "x" * 2000}]}, headers=H)
+    assert r.status_code == 413 and r.json()["error"] == "too_large"
+    r = c.post("/api/admin/import", json={"defects": [], "settings": {}, "pad": "x" * 2000}, headers=H)
+    assert r.status_code == 200                                                   # 관리자 가져오기는 제한 없음
+    r = c.post("/api/login", content=iter([b'{"username":"a","password":"b"}']), headers=H)   # chunked — 길이 없음
+    assert r.status_code == 411
+
+
+def test_bad_number_args_give_plain_message(tmp_path):
+    H = {"X-QIS": "1"}
+    c = _admin_client(tmp_path)
+    r = c.post("/api/sync", json={"since": "abc", "changes": []}, headers=H)
+    assert r.status_code == 400 and "invalid literal" not in r.text and "요청 형식" in r.json()["message"]
+    r = c.get("/api/admin/audit?limit=x")
+    assert r.status_code == 400 and "invalid literal" not in r.text
+
+
+# ---------------------------------------------------------------- 화면: innerHTML 에 esc() 없이 ${ } 를 쓰는 줄
+def test_unescaped_innerhtml_does_not_grow():
+    """CSP 가 'unsafe-inline' 이라 이스케이프를 한 곳만 빠뜨려도 기록에 심은 스크립트가 다른 사용자 브라우저에서 돈다.
+    줄 단위 추정이라 계산값(숫자 · 고정 문구)도 잡힌다 — 새로 걸린 줄이 사용자 입력이면 esc() 로 감싸고, 계산값이면 기준 수를 올린다."""
+    files = sorted((WEB / "src" / "js").glob("*.js")) + [WEB / "admin.html"]
+    hits = [f"{f.name}:{i}" for f in files
+            for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+            if re.search(r"innerHTML\s*\+?=", line) and "${" in line and "esc(" not in line]
+    assert len(hits) <= 17, hits

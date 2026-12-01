@@ -34,6 +34,7 @@ class Config:
     max_record_mb: float = 5.0     # 기록 1건 최대 크기 (BOM은 별도)
     max_bom_mb: float = 60.0
     max_file_mb: float = 30.0      # 첨부 1개 최대 크기 (base64 포함)
+    max_request_mb: float = 100.0  # 요청 1건 최대 크기 (저장 · 첨부 묶음). 로그인은 16KB, 관리자 가져오기는 제한 없음
     company: str = ""
     # 업무 규칙 확인 (qis/rules) — warn: 저장하고 알림 · enforce: 맞지 않으면 거부, 겹친 새 문서번호는 서버가 다시 매김 · off
     rules_mode: str = "warn"
