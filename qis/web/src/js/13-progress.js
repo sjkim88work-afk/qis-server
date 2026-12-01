@@ -129,7 +129,7 @@ function progCases0(all) {
       obj: p,
       id: p.id,
       title: inspPartLabel(p),
-      sub: `주기 ${num(p.inspCycle)}개월 · ${l ? `최근 ${l.date} ${l.result}` : '검사 기록 없음'}`,
+      sub: `${inspModelLabel(p)} · 주기 ${inspCycleOf(p)}개월 · ${l ? `최근 ${l.date} ${l.result}` : '검사 기록 없음'}`,
       sup: supName(p.supplierId),
       grade: '',
       status: `정기검사 ${INSP_ST[st][1]}`,

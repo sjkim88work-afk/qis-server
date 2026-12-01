@@ -51,7 +51,7 @@ function renderHome() {
       kp('도래 · 미검사', nI('soon', 'none'), `예정일 ${INSP_SOON}일 안`, 'warn', "state.ipf={status:'due',q:''};go('insp')"),
       kp('지연 · 재검사', nI('late', 'ng'), '예정일이 지남 · 불합격', 'bad', "state.ipf={status:'late',q:''};go('insp')"),
     ],
-    [b('정기검사', "go('insp')"), ...(RO ? [] : [b('+ 검사 등록', 'editInsp()', true), b('대상 부품 추가', 'inspAddTarget()')])],
+    [b('정기검사', "go('insp')"), ...(RO ? [] : [b('+ 검사 등록', 'editInsp()', true), b('차종 주기 설정', 'inspModelCycles()')])],
   )}
   </div>
   <div class="row noprint" style="gap:6px;flex-wrap:wrap;margin-top:4px"><span class="muted" style="font-size:12px;margin-right:4px">분석 · 관리</span>${link('sup', '협력사 품질')}${link('copq', 'COPQ')}${link('master', '기준정보')}${link('data', '설정 · 백업')}</div>
