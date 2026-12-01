@@ -155,7 +155,7 @@ def run(c):
     # 메뉴 ‘진행 현황’: 대시보드 바로 아래 · 왼쪽 표는 건 · 협력사 · 지금 단계 · 기한 · 줄을 누르면 오른쪽에 전체 이력
     A.evaluate("()=>{state.pf=null;go('prog')}"); settle(A, 400)
     r = A.evaluate("""async()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms)),q=s=>document.querySelector(s),o={};
-      o.nav=[...document.querySelectorAll('#nav button')].map(b=>b.firstChild.textContent.trim()).slice(0,3).join('|');
+      o.nav=[...document.querySelectorAll('#nav button')].map(b=>b.firstChild.textContent.trim()).join('|');
       o.th=[...document.querySelectorAll('.pgl thead th')].map(x=>x.textContent).join('|');
       o.rows=document.querySelectorAll('.pgl tbody tr[onclick]').length;o.empty=!q('.pgr .pgh');
       const c=progCases().find(c=>c.kind==='ncr')||progCases()[0];progSel(c.kind,c.id);await wait(300);
