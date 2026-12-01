@@ -15,17 +15,17 @@ def run(c):
       go('insp');await wait(200);inspAddTarget();await wait(150);q('#mf').partNo.value='QP-10299';q('#mf').inspCycle.value='6';inspSaveTarget();await wait(400);
       const p=partByNo('QP-10299');o.cycle=p.inspCycle;o.st0=inspState(p);
       // 합격 검사 (8개월 전) → 예정일 지남 → 지연
-      editInsp(null,{partNo:'QP-10299'});await wait(150);let f=q('#mf');f.date.value=addMonths(today(),-8);f.result.value='합격';f.inspector.value='김작성';f.note.value='치수 12항목 확인';
+      editInsp(null,{partNo:'QP-10299'});await wait(150);let f=q('#mf');f.date.value=addMonths(today(),-8);f.it_look.value='합격';f.inspector.value='김작성';f.note.value='치수 12항목 확인';
       await saveInsp();await wait(500);
       o.st1=inspState(p);o.due1=inspDue(p)===addMonths(addMonths(today(),-8),6);o.lateN=inspLateN();
       o.dash=inspDashItems().includes('정기검사 지연');o.prog=progCases().some(c=>c.kind==='insp'&&c.late.length);
       // 불합격 검사 → 불량 등록 창 (품번 · 협력사 · 출처 채워짐) → 저장 → 검사 기록에 연결
-      editInsp(null,{partNo:'QP-10299'});await wait(150);f=q('#mf');f.date.value=today();f.result.value='불합격';f.note.value='외경 치수 초과';
+      editInsp(null,{partNo:'QP-10299'});await wait(150);f=q('#mf');f.date.value=today();f.it_look.value='불합격';f.note.value='외경 치수 초과';
       await saveInsp();await wait(600);
       const mf=q('#mf');o.form={on:q('#modal').classList.contains('on'),title:q('#mt').textContent,partNo:mf.partNo.value,source:mf.source.value,sup:mf.supplierId.value};
       if(mf.qty)mf.qty.value='2';if(mf.type&&!mf.type.value)mf.type.value='치수';const n0=db.defects.length;saveDefect();await wait(800);
       const ng=inspAll().find(x=>x.result==='불합격'),d=db.defects.find(x=>x.source==='정기검사');
-      o.defAdded=db.defects.length-n0;o.linked=!!d&&ng.defectId===d.id;o.st2=inspState(p);o.next=inspNext(p).next;
+      o.defAdded=db.defects.length-n0;o.linked=!!d&&ng.defectId===d.id;o.st2=inspState(p);o.next=inspNext(p).next;o.items=ng.items&&ng.items.look.s==="불합격"&&ng.items.mat.s==="합격";
       mfDirty=false;closeModal(true);
       // 이력 창 · 삭제 → 되돌리기
       inspHistory('QP-10299');await wait(400);o.hist=document.querySelectorAll('#modal tbody tr').length;o.histLink=!!q('#modal a.lk[onclick^="editDefect"]');
@@ -37,7 +37,7 @@ def run(c):
     ok(r["st1"] == "late" and r["due1"] and r["lateN"] == 1 and r["dash"] and r["prog"], "8개월 전 합격 → 다음 예정일 = 검사일 + 6개월 → 지연 (메뉴 뱃지 · 할 일 · 진행 현황)")
     ok(r["form"]["on"] and r["form"]["title"] == "불량 등록" and r["form"]["partNo"] == "QP-10299" and r["form"]["source"] == "정기검사" and r["form"]["sup"] == "s3",
        f"불합격 저장 → 불량 등록 창이 품번 · 협력사 · 출처 채워진 채 열림 ({r['form']})")
-    ok(r["defAdded"] == 1 and r["linked"] and r["st2"] == "ng" and r["next"] == "재검사", "불량 저장 → 검사 기록에 연결 · 상태는 재검사")
+    ok(r["defAdded"] == 1 and r["linked"] and r["st2"] == "ng" and r["next"] == "재검사" and r["items"], "불량 저장 → 검사 기록에 연결 · 상태는 재검사 · 항목별 결과 저장")
     ok(r["hist"] == 2 and r["histLink"], "이력 창: 검사 2건 · 연결된 불량 링크")
     ok(r["afterDel"] == 1 and r["afterUndo"] == 2, "검사 기록 삭제 → 되돌리기")
     # 다른 창에도 반영

@@ -233,11 +233,12 @@ def test_inspection_collection(env):
 
     app, _ = env
     c = client(app)
-    r = {"id": "i1", "partNo": "QP-10299", "date": "2026-11-20", "result": "불합격", "inspector": "김작성", "note": "치수 초과", "reportDocs": ["doc_i1"]}
+    r = {"id": "i1", "partNo": "QP-10299", "date": "2026-11-20", "result": "불합격", "inspector": "김작성", "note": "치수 초과",
+         "items": {"look": {"s": "불합격", "certDocs": []}, "mat": {"s": "합격", "certDocs": ["cert_mat"]}, "hm": {"s": "합격", "certDocs": []}}, "reportDocs": ["doc_i1"]}
     res = sync(c, [{"coll": "inspections", "id": "i1", "rev": 0, "data": r}]).json()["results"][0]
     assert res["ok"] and res["rev"] == 1
     assert [x["id"] for x in c.get("/api/boot").json()["records"] if x["coll"] == "inspections"] == ["i1"]
     items = c.get("/api/admin/audit?coll=inspections&id=i1").json()["items"]
     assert items[0]["collName"] == "정기검사" and "QP-10299" in items[0]["label"] and "불합격" in items[0]["label"]
-    assert photo_refs(r) == ["doc_i1"]            # 성적서 첨부도 '쓰는 첨부'로 알아봄
+    assert sorted(photo_refs(r)) == ["cert_mat", "doc_i1"]   # 항목별 성적서 · 기타 첨부 모두 '쓰는 첨부'로 알아봄
     assert [x["id"] for x in app.state.store.export()["inspections"]] == ["i1"]
