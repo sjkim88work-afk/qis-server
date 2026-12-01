@@ -192,6 +192,7 @@ function defaultDB() {
         '기타',
       ],
       sources: ['수입검사', '공정', '출하검사', '고객(클레임)'],
+      inspCycles: {}, // 정기검사 차종별 기본 주기(개월): {차종: 개월}. 부품의 inspCycle 이 있으면 그 부품만 예외
       dispositions: ['반품', '선별', '재작업', '특채', '폐기'],
       owners: [],
       ncrRepeat: 3,
