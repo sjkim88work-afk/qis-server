@@ -96,7 +96,7 @@ def main():
             ok(gone == "", f"브라우저 폴더 · 파일 백업 기능 없음 ({gone or '없음'})")
             # 설정 › 데이터 문구
             panel = pg.evaluate("srvPanel()")
-            ok("이 PC의 QIS 데이터 폴더" in panel and "사내 서버에 저장" not in panel, "데이터 위치 안내 문구 (이 PC의 데이터 폴더)")
+            ok("이 PC의 데이터 폴더" in panel and "사내 서버에 저장" not in panel, "데이터 위치 안내 문구 (이 PC의 데이터 폴더)")
             # 변경 저장 → 서버
             pg.evaluate("db.suppliers.push({id:'sx1',name:'시험협력사',contacts:[]});persist()")
             pg.wait_for_timeout(1500)
