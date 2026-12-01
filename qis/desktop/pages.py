@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import html
-import json
 
 CSS = """
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;
@@ -44,66 +43,31 @@ function ready(fn){if(api())fn();else window.addEventListener('pywebviewready',f
 """
 
 
-def _conn_parts(*, first: bool, admin: str, admin_name: str, port: int, scope: str, error: str = "") -> tuple[str, str]:
-    """관리자 계정 + 접속 범위 칸과 그 스크립트. 처음 설정 화면과 프로그램 설정 › 접속이 같이 씀.
-    first=False (바꾸기) 에서는 비밀번호를 비워 두면 그대로 둠."""
-    def radio(v: str, title: str, desc: str) -> str:
-        return (f'<label class=opt><input type=radio name=sc value={v}{" checked" if scope == v else ""} onchange="scx()">'
-                f"<span><b>{title}</b> <span class=muted>— {desc}</span></span></label>")
-    pw = "비밀번호 <span class=muted>(8자 이상, 영문+숫자)</span>" if first else "새 비밀번호 <span class=muted>(바꾸지 않으려면 비워 두기)</span>"
+def _conn_parts(*, name: str, port: int, error: str = "") -> tuple[str, str]:
+    """담당자 이름 + 포트 칸과 그 스크립트 (프로그램 설정 › 접속)."""
     body = f"""
 <div class=box>
-  <h2>{'1. ' if first else ''}관리자 계정</h2>
-  <div class=muted>QIS 를 열 때 이 계정으로 로그인합니다. 다른 사용자는 관리 화면에서 추가합니다.{' 이미 있는 아이디면 비밀번호를 새로 정합니다.' if first else ''}</div>
-  <div class=row><div><label for=au>아이디</label><input id=au value="{html.escape(admin)}"></div>
-  <div><label for=an>이름 <span class=muted>(담당자 · 변경 이력에 남음)</span></label><input id=an value="{html.escape(admin_name)}" placeholder="예: 김선중"></div></div>
-  <div class=row><div><label for=ap>{pw}</label><input id=ap type=password autocomplete="new-password"></div>
-  <div><label for=ap2>한 번 더</label><input id=ap2 type=password autocomplete="new-password"></div></div>
+  <h2>담당자</h2>
+  <div class=muted>변경 이력의 '누가' 와 문서의 담당자에 쓰는 이름입니다. 로그인은 없습니다 (이 PC 에서만 열림).</div>
+  <div class=row><div><label for=an>이름</label><input id=an value="{html.escape(name)}" placeholder="예: 김선중"></div></div>
 </div>
 <div class=box>
-  <h2>{'2. ' if first else ''}접속 범위</h2>
-  <div class=opts>
-  {radio("local", "이 PC만", "다른 PC · 휴대폰에서는 열리지 않습니다. 혼자 쓸 때")}
-  {radio("lan", "사내망 전체", "같은 사내망 · Wi-Fi 의 PC · 휴대폰. 이 PC가 켜져 있고 QIS가 열려 있어야 합니다")}
-  {radio("tailscale", "Tailscale 만", "이 PC 와, 내 Tailscale 에 등록한 기기만. 사내망의 다른 PC 에서는 열리지 않습니다")}
-  </div>
-  <div class=port><label for=pt style="margin:0">포트</label><input id=pt value="{int(port)}" style="width:90px">
-    <span class=muted id=ptn></span></div>
+  <h2>포트</h2>
+  <div class=muted>QIS 가 이 PC 안에서 쓰는 번호입니다. 다른 프로그램과 겹치면 바꿉니다. 같은 PC 의 엑셀 · Power BI 는
+  <code>http://127.0.0.1:{int(port)}/api/v1</code> 로 읽습니다.</div>
+  <div class=port><label for=pt style="margin:0">포트</label><input id=pt value="{int(port)}" style="width:90px"></div>
 </div>
 <div class=err id=err>{html.escape(error)}</div>
 """
-    script = f"""
-var first={json.dumps(bool(first))};
-function $(i){{return document.getElementById(i)}}
-function sc(){{return (document.querySelector('input[name=sc]:checked')||{{}}).value||''}}
-function scx(){{var l=sc()==='local';$('pt').disabled=l;
-  $('ptn').textContent=l?'‘이 PC만’ 에서는 쓰지 않습니다':'접속 주소의 번호입니다 (보통 8080)'}}
-scx();
-function go(){{
-  var d={{admin:$('au').value,admin_name:$('an').value,password:$('ap').value,port:$('pt').value,scope:sc()}};
-  if(!d.scope){{$('err').textContent='접속 범위를 고르세요';return}}
-  if($('ap').value!==$('ap2').value){{$('err').textContent='두 번 입력한 비밀번호가 다릅니다';return}}
-  if(first&&!$('ap').value){{$('err').textContent='비밀번호를 정하세요';return}}
-  $('go').disabled=true;$('err').textContent=first?'시작하는 중…':'바꾸는 중…';
-  ready(function(){{api().setup(d).then(function(r){{if(r&&r.error){{$('err').textContent=r.error;$('go').disabled=false}}}})}});
-}}
+    script = """
+function $(i){return document.getElementById(i)}
+function go(){
+  var d={name:$('an').value,port:$('pt').value};
+  $('go').disabled=true;$('err').textContent='바꾸는 중…';
+  ready(function(){api().conn(d).then(function(r){if(r&&r.error){$('err').textContent=r.error;$('go').disabled=false}})});
+}
 """
     return body, script
-
-
-def setup_page(*, admin: str = "admin", admin_name: str = "", port: int = 8080, error: str = "",
-               version: str = "", scope: str = "local") -> str:
-    """처음 설정 (처음 설치했을 때 · 예전 ‘혼자 쓰기’ 에서 올라왔을 때) — 관리자 계정 + 접속 범위.
-    나중에 바꾸는 화면은 settings_page (메뉴 ‘설정 › 프로그램 설정’)."""
-    form, js = _conn_parts(first=True, admin=admin, admin_name=admin_name, port=port, scope=scope, error=error)
-    body = f"""
-<h1>QIS 처음 설정</h1>
-<div class=muted>QIS 품질정보시스템 {html.escape(version)} · 나중에 메뉴 ‘설정 › 프로그램 설정’에서 바꿀 수 있습니다. 데이터는 그대로 둡니다.</div>
-{form}
-<div style="display:flex;gap:8px"><button class=p id=go onclick="go()">시작</button></div>
-<p class=muted style="margin-top:18px">기존 데이터(백업 파일 · 서버판 data 폴더)는 시작한 뒤 메뉴 ‘파일 › 가져오기’로 넣습니다.</p>
-"""
-    return _page("QIS — 처음 설정", body, API_JS + js)
 
 
 def _mb(n) -> str:
@@ -154,7 +118,7 @@ def _storage_parts(info: dict, can_move: bool = True) -> str:
 """
 
 
-SETTINGS_TABS = (("conn", "접속", "계정 · 접속 범위"), ("store", "저장 위치", "데이터 · 백업 폴더"), ("info", "정보", "버전 · 기록 파일"))
+SETTINGS_TABS = (("conn", "접속", "담당자 · 포트"), ("store", "저장 위치", "데이터 · 백업 폴더"), ("info", "정보", "버전 · 기록 파일"))
 
 
 def settings_page(tab: str, *, version: str = "", msg: str = "", conn: dict | None = None, store: dict | None = None,
@@ -167,17 +131,11 @@ def settings_page(tab: str, *, version: str = "", msg: str = "", conn: dict | No
     js = ""
     if tab == "conn":
         c = conn or {}
-        form, js = _conn_parts(first=False, admin=c.get("admin", "admin"), admin_name=c.get("admin_name", ""),
-                               port=c.get("port", 8080), scope=c.get("scope", "local"))
-        addrs = c.get("addresses") or []
-        addr = ("<div class=box><h2>접속 주소</h2><div class=muted>다른 PC · 휴대폰의 브라우저에 이 주소를 넣습니다.</div>"
-                + "".join(f"<code class=path>{e(a)}</code>" for a in addrs)
-                + '<div class=btns><button onclick="ready(function(){api().settings_tab(\'addr\')})">접속 안내 보기</button></div></div>') if addrs else ""
+        form, js = _conn_parts(name=c.get("name", ""), port=c.get("port", 8080))
         main = f"""<h1>접속</h1>
-<div class=muted>‘바꾸기’ 를 누르면 적용합니다. QIS 를 잠시 다시 켭니다. 접속 중인 다른 사용자는 다시 로그인합니다.</div>
+<div class=muted>‘바꾸기’ 를 누르면 적용합니다. QIS 를 잠시 다시 켭니다.</div>
 {form}
-<div style="display:flex;gap:8px"><button class=p id=go onclick="go()">바꾸기</button></div>
-{addr}"""
+<div style="display:flex;gap:8px"><button class=p id=go onclick="go()">바꾸기</button></div>"""
     elif tab == "store":
         main = f"""<h1>저장 위치</h1>
 <div class=muted>데이터와 자동 백업을 두는 폴더를 따로 정합니다. 단추를 누르면 바로 적용합니다.</div>
@@ -219,31 +177,6 @@ body.set{display:flex;min-height:100vh}
 """
 
 
-def _tailscale_info_page(addresses: list[str], port: int, windows: bool) -> str:
-    """접속 범위 = Tailscale 만: 이 PC(127.0.0.1)와 Tailscale 주소에만 열림."""
-    if addresses:
-        rows = "".join(f"<li><code>{html.escape(a)}</code></li>" for a in addresses)
-        head = "<h2>휴대폰 접속 주소 (Tailscale 을 켠 내 기기에서만)</h2>"
-        miss = ""
-    else:
-        rows = "<li>지금은 이 PC 에서만 열려 있습니다</li>"
-        head = "<h2>Tailscale 주소를 찾지 못했습니다</h2>"
-        miss = ("<div class=box style='border-color:#f59e0b;background:#fffbeb'><b>이 PC 의 Tailscale 이 꺼져 있거나 설치되어 있지 않습니다</b>"
-                "<p class=muted style='margin:6px 0 0'>Tailscale 을 켜고 로그인한 뒤 QIS 를 다시 여세요. 그때까지는 다른 기기에서 접속할 수 없습니다 "
-                "(사내망으로도 열리지 않습니다).</p></div>")
-    fw = (f"<p class=muted>휴대폰에서 안 열리면 Windows 방화벽 규칙이 필요합니다 — Tailscale 대역에서 오는 연결만 허용합니다. 관리자 권한 명령 창에서<br>"
-          f"<code>netsh advfirewall firewall add rule name=\"QIS (Tailscale)\" dir=in action=allow protocol=TCP localport={port} remoteip=100.64.0.0/10</code></p>"
-          if windows else "<p class=muted>맥에서 ‘들어오는 네트워크 연결을 허용할까요?’ 창이 뜨면 ‘허용’을 누르세요.</p>")
-    body = f"""
-<h1>Tailscale 로만 접속되게 켜졌습니다</h1>{miss}
-<div class=box>{head}<ul>{rows}</ul>{fw}
-<p class=muted>사내망 · 인터넷의 다른 PC 에서는 이 주소로도, 이 PC 의 사내 IP 로도 열리지 않습니다. 오가는 내용은 Tailscale(WireGuard)이 암호화합니다.
-Tailscale 주소가 바뀌거나 Tailscale 을 나중에 켰다면 QIS 를 다시 여세요. 메뉴 ‘설정 › 접속 주소 보기’에서 다시 볼 수 있습니다.</p></div>
-<button class=p onclick="ready(function(){{api().go_app()}})">QIS 열기 (로그인)</button>
-"""
-    return _page("QIS — 접속 주소", body, API_JS)
-
-
 def busy_page(msg: str) -> str:
     return _page("QIS", f'<div class=spin></div><h2>{html.escape(msg)}</h2><div class=muted>잠시 기다리세요. 창을 닫지 마세요.</div>')
 
@@ -272,24 +205,3 @@ function act(c){document.querySelectorAll('button').forEach(function(b){b.disabl
     document.querySelectorAll('button').forEach(function(b){b.disabled=false})}})})}
 """
     return _page("QIS — 복구", body, script)
-
-
-def lan_info_page(addresses: list[str], port: int, windows: bool, https: bool = False, tailscale: bool = False) -> str:
-    if tailscale:
-        return _tailscale_info_page(addresses, port, windows)
-    rows = "".join(f"<li><code>{html.escape(a)}</code></li>" for a in addresses) or "<li>사내망 주소를 찾지 못했습니다 — 네트워크 연결을 확인하세요</li>"
-    fw = (f"<p class=muted>다른 PC에서 안 열리면: 처음 실행 때 뜬 Windows 방화벽 창에서 ‘액세스 허용’을 눌렀는지 확인하세요. "
-          f"또는 관리자 권한 명령 창에서 <code>netsh advfirewall firewall add rule name=\"QIS\" dir=in action=allow protocol=TCP localport={port}</code></p>"
-          if windows else "<p class=muted>맥에서 ‘들어오는 네트워크 연결을 허용할까요?’ 창이 뜨면 ‘허용’을 누르세요.</p>")
-    warn = "" if https else (
-        "<div class=box style='border-color:#f59e0b;background:#fffbeb'><b>암호화되지 않은 연결(http)입니다</b>"
-        "<p class=muted style='margin:6px 0 0'>같은 사내망에서 오가는 아이디 · 비밀번호 · 기록 내용을 다른 사람이 엿볼 수 있습니다. "
-        "IT에서 받은 인증서를 데이터 폴더의 <code>qis.json</code>에 <code>ssl_certfile</code> · <code>ssl_keyfile</code>로 넣고 "
-        "프로그램을 다시 열면 https로 바뀝니다 (사용 안내서 ‘사내망 HTTPS’).</p></div>")
-    body = f"""
-<h1>사내망에서 접속되게 켜졌습니다</h1>{warn}
-<div class=box><h2>다른 PC · 휴대폰 접속 주소 (같은 사내망 · Wi-Fi)</h2><ul>{rows}</ul>{fw}
-<p class=muted>이 PC가 켜져 있고 QIS 창이 열려 있는 동안만 접속됩니다. 메뉴 ‘설정 › 접속 주소 보기’에서 다시 볼 수 있습니다.</p></div>
-<button class=p onclick="ready(function(){{api().go_app()}})">QIS 열기 (로그인)</button>
-"""
-    return _page("QIS — 접속 주소", body, API_JS)

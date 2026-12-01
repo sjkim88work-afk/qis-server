@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from qis.__main__ import main
 from qis.app import create_app
-from qis.auth import Auth, AuthError
+from qis.auth import ensure_local_user
 from qis.config import Config
 from qis.db import DBConfigError, open_db
 from qis.db.copy import CopyError, copy_db, counts
@@ -52,19 +52,15 @@ def test_new_db(pg):
     assert db.schema_version() == 3 and db.seq() == 1
 
 
-def test_username_case_insensitive_and_ids(pg):
+def test_username_unique_and_ids(pg):
     db, cfg = pg
-    a = Auth(db, cfg)
-    u = a.create_user("Admin", "관리자", "admin", "Qadm2026x", must_change=False)
+    u = ensure_local_user(db, "관리자")
     assert isinstance(u["id"], int)
-    with pytest.raises(AuthError):
-        a.create_user("ADMIN", "다른 사람", "editor", "Editor1234")
     import psycopg
-    with pytest.raises(psycopg.errors.UniqueViolation):   # 프로그램 확인을 건너뛰어도 DB가 막음
-        db.x("INSERT INTO users(username,name,role,pw_hash) VALUES('aDMIN','x','viewer','x')")
-    u2 = a.create_user("kim", "김작성", "editor", "Editor1234")
+    with pytest.raises(psycopg.errors.UniqueViolation):   # 같은 아이디(대소문자만 다른 것 포함)는 DB가 막음
+        db.x("INSERT INTO users(username,name,role,pw_hash) VALUES('LOCAL','x','admin','x')")
+    u2 = _user(db, "kim", "김작성")
     assert u2["id"] > u["id"]
-    assert a.login("admin", "Qadm2026x", ip="1.1.1.1", ua="t")
 
 
 def test_audit_is_append_only(pg):
@@ -124,12 +120,14 @@ def test_bad_address_gives_message(tmp_path):
     assert main(["--data", str(c.data_dir), "backup"]) == 1
 
 
+def _user(db, username, name):
+    with db.tx() as c:
+        c.execute("INSERT INTO users(username,name,role,pw_hash,active,must_change) VALUES(?,?,'admin','',1,0)", (username, name))
+    return dict(db.q1("SELECT * FROM users WHERE username=?", (username,)))
+
+
 def _users(db, cfg):
-    a = Auth(db, cfg)
-    a.create_user("admin", "관리자", "admin", "Qadm2026x", must_change=False)
-    a.create_user("kim", "김작성", "editor", "Editor1234", must_change=False)
-    a.create_user("lee", "이조회", "viewer", "Viewer1234", must_change=False)
-    return {u["username"]: dict(db.q1("SELECT * FROM users WHERE id=?", (u["id"],))) for u in a.list_users()}
+    return {"admin": ensure_local_user(db, "관리자"), "kim": _user(db, "kim", "김작성"), "lee": _user(db, "lee", "이조회")}
 
 
 def test_store_sync_merge_and_history(pg):
@@ -145,8 +143,6 @@ def test_store_sync_merge_and_history(pg):
     assert r3["results"][0]["ok"]
     cur = json.loads(db.q1("SELECT data FROM records WHERE coll='defects' AND id='d1'")["data"])
     assert cur["qty"] == 5 and cur["memo"] == "Abc 확인"
-    with pytest.raises(Exception):
-        st.sync(us["lee"], 0, [{"coll": "defects", "id": "d2", "rev": 0, "data": {"date": "x"}}])["results"][0]["ok"] or 1 / 0
     # NCR 번호 중복 알림 (JSON 안의 값을 조건에 씀)
     st.sync(us["kim"], 0, [{"coll": "ncrs", "id": "n1", "rev": 0, "data": {"no": "NCR-1", "title": "가"}}])
     w = st.sync(us["admin"], 0, [{"coll": "ncrs", "id": "n2", "rev": 0, "data": {"no": "NCR-1", "title": "나"}}])["warnings"]
@@ -164,7 +160,6 @@ def test_api_on_postgres(tmp_path, pg_url):
     db.close()
     app = create_app(cfg, start_backup=False)
     c = TestClient(app)
-    assert c.post("/api/login", json={"username": "kim", "password": "Editor1234"}, headers=H).status_code == 200
     r = c.post("/api/sync", json={"since": 0, "changes": [
         {"coll": "suppliers", "id": "s1", "rev": 0, "data": {"code": "S001", "name": "가나정밀"}}]}, headers=H)
     assert r.status_code == 200 and r.json()["results"][0]["ok"]
@@ -205,10 +200,8 @@ def test_copydb_roundtrip(tmp_path, pg_url):
     pgdb = open_db(pcfg)
     assert _dump(pgdb) == before
     assert counts(pgdb)["records"] == 1203 and pgdb.seq() == int(before["meta"]["seq"])
-    # 옮긴 뒤: 로그인 · 새 사용자 번호 · 저장 순번이 이어짐
-    a = Auth(pgdb, pcfg)
-    assert a.login("kim", "Editor1234", ip="1.1.1.1", ua="t")
-    assert a.create_user("park", "박신규", "editor", "Editor1234")["id"] == max(u["id"] for u in before["users"]) + 1
+    # 옮긴 뒤: 새 사용자 번호 · 저장 순번이 이어짐
+    assert _user(pgdb, "park", "박신규")["id"] == max(u["id"] for u in before["users"]) + 1
     kim = dict(pgdb.q1("SELECT * FROM users WHERE username='kim'"))
     r = Store(pgdb, pcfg).sync(kim, pgdb.seq(), [{"coll": "parts", "id": "new", "rev": 0, "data": {"partNo": "P-N"}}])
     assert r["results"][0]["ok"] and r["seq"] == int(before["meta"]["seq"]) + 1

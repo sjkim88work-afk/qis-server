@@ -57,8 +57,6 @@ def main(argv):
                 for who, pg in (("A", c.A), ("B", c.B), ("C", c.C)):
                     lib.ok(not pg._errs, f"[{n}] {who} 화면 오류 없음 {pg._errs[:2]}")
                 print(f"--- {n}: {time.time() - t:.1f}초 ---", flush=True)
-            c.A.click("button:has-text('로그아웃')"); c.A.wait_for_url("**/login")
-            lib.ok(True, "로그아웃")
             b.close()
     finally:
         lib.teardown(c)

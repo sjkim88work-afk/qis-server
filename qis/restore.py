@@ -19,9 +19,12 @@ class RestoreError(Exception):
     pass
 
 
-def _server_running(cfg) -> bool:
-    from .launcher import _is_qis
-    return _is_qis(cfg) is not None
+def server_running(cfg) -> bool:
+    """이 PC 의 설정 포트에 무언가 떠 있는지 (QIS 가 켜져 있으면 DB 를 바꾸면 안 됨)."""
+    import socket
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", int(cfg.port))) == 0
 
 
 def check(cfg, src: Path) -> dict:
@@ -43,7 +46,7 @@ def check(cfg, src: Path) -> dict:
 
 def restore(cfg, src: Path, *, check_server=True) -> dict:
     info = check(cfg, src)
-    if check_server and _server_running(cfg):
+    if check_server and server_running(cfg):
         raise RestoreError(f"서버가 켜져 있습니다 ({cfg.port}번 포트). 서버 창을 닫거나 Ctrl+C 로 멈춘 뒤 다시 실행하세요")
     _, dest = parse_db_url(cfg)
     dest = Path(dest)

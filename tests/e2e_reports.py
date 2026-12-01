@@ -1,12 +1,12 @@
 """보고서 출력 동등성 확인 — 보고서 함수들이 만드는 HTML 을 그대로 받아 파일로 저장 (window.open 을 가로챔) + sheetFile 경로 확인.
-   python tests/e2e_reports.py out.json  (리팩토링 전후 두 번 돌려 json 을 비교)  — 서버는 사내 서버 모드로 띄워 admin 으로 로그인."""
+   python tests/e2e_reports.py out.json  (리팩토링 전후 두 번 돌려 json 을 비교)  — 서버를 띄워 바로 엶 (로그인 없음)."""
 import json, os, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
 ROOT = os.getcwd(); PORT = 8793; URL = f"http://127.0.0.1:{PORT}"
 out_path = sys.argv[1]
 with tempfile.TemporaryDirectory() as tmp:
-    env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT), "QIS_HOST": "127.0.0.1"}
-    r = subprocess.run([sys.executable, "-m", "qis", "init", "--admin", "admin", "--name", "관리자", "--password", "Qadm2026x", "--company", "한빛오토"], cwd=ROOT, env=env, capture_output=True, text=True)
+    env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT)}
+    r = subprocess.run([sys.executable, "-m", "qis", "init", "--name", "관리자", "--company", "한빛오토"], cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode: print(r.stdout, r.stderr); sys.exit(1)
     r = subprocess.run([sys.executable, "-m", "qis", "import", "tests/sample_backup.json"], cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode: print(r.stdout, r.stderr); sys.exit(1)
@@ -19,8 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
             b = pw.chromium.launch(executable_path=os.environ.get("QIS_CHROME") or None)
             ctx = b.new_context(); pg = ctx.new_page()
             errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
-            pg.goto(URL + "/login"); pg.fill("#u", "admin"); pg.fill("#p", "Qadm2026x"); pg.click("button[type=submit]")
-            pg.wait_for_url(URL + "/")
+            pg.goto(URL + "/")
             pg.wait_for_function("typeof bootReady!=='undefined'"); pg.evaluate("bootReady")
             res = pg.evaluate("""async()=>{
               const got={};window.__cap=[];

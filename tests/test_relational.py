@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from qis.__main__ import main
-from qis.auth import Auth
+from qis.auth import ensure_local_user
 from qis.config import Config
 from qis.db import open_db
 from qis.relational import REL_VERSION, _n
@@ -31,8 +31,7 @@ def env(tmp_path):
     cfg.data_dir = tmp_path / "data"
     cfg.data_dir.mkdir()
     db = open_db(cfg)
-    Auth(db, cfg).create_user("admin", "관리자", "admin", "Qadm2026x", must_change=False)
-    u = dict(db.q1("SELECT * FROM users WHERE username='admin'"))
+    u = ensure_local_user(db, "관리자")
     yield Store(db, cfg), u, db, cfg
     db.close()
 

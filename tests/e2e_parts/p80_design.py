@@ -10,31 +10,31 @@ from e2e_lib import ROOT, URL, ok, settle, start      # noqa: F401
 
 def run(c):
     A, B, C, tmp, env, b = c.A, c.B, c.C, c.tmp, c.env, c.b
-    # 2026-11 디자인 리뉴얼: 좌측 사이드바(창 1400px 이상) · 로그아웃 단추가 항상 있음 · 표 밀도 · 단추 칸 고정 · 좁은 화면 보정
-    NAVST = """()=>{const q=s=>document.querySelector(s),v=e=>!!e&&e.offsetParent!==null,o=q('#hdrOut'),n=q('#nav'),r=o?o.getBoundingClientRect():null;
-      return {side:getComputedStyle(document.body).display==='grid',mob:document.body.classList.contains('mob'),out:v(o),user:v(q('#srvUser')),
+    # 2026-11 디자인 리뉴얼: 좌측 사이드바(창 1400px 이상) · 관리 단추가 항상 있음 · 표 밀도 · 단추 칸 고정 · 좁은 화면 보정
+    NAVST = """()=>{const q=s=>document.querySelector(s),v=e=>!!e&&e.offsetParent!==null,o=q('#hdrAdm'),n=q('#nav'),r=o?o.getBoundingClientRect():null;
+      return {side:getComputedStyle(document.body).display==='grid',mob:document.body.classList.contains('mob'),out:v(o),user:!q('#srvUser')&&!q('#hdrOut'),
         outIn:o?(o.closest('nav')?'nav':o.closest('header')?'header':'?'):'none',inView:!!r&&r.top>=0&&r.bottom<=innerHeight,navW:n?n.offsetWidth:0,
         gh:[...document.querySelectorAll('#nav .gh')].filter(v).map(e=>e.textContent).join(','),
         order:[...q('header').children].map(e=>e.id).filter(Boolean).join(',')}}"""
     A.evaluate("()=>{mfDirty=false;closeModal(true);go('dash')}"); settle(A, 300)
     s1 = A.evaluate(NAVST)
     ok(s1["side"] and s1["navW"] == 168 and s1["gh"] == "업무,분석,관리", f"창 1400px: 좌측 사이드바 · 묶음 머리글 ({s1['gh']})")
-    ok(s1["outIn"] == "nav" and s1["out"] and s1["user"] and s1["inView"], "사이드바: 사용자 · 로그아웃은 사이드바 아래 칸")
+    ok(s1["outIn"] == "nav" and s1["out"] and s1["user"] and s1["inView"], "사이드바: 관리 단추는 사이드바 아래 칸 · 사용자 · 로그아웃 없음")
     A.set_viewport_size({"width": 1400, "height": 560}); settle(A, 300)
     s2 = A.evaluate(NAVST)
-    ok(s2["out"] and s2["inView"], "창이 낮아도(560px) 로그아웃 단추가 보임 — 아래 칸 고정")
+    ok(s2["out"] and s2["inView"], "창이 낮아도(560px) 관리 단추가 보임 — 아래 칸 고정")
     A.set_viewport_size({"width": 1400, "height": 900}); settle(A, 200)
     A.evaluate("()=>mobSet('mobile')"); settle(A, 400)
     s3 = A.evaluate(NAVST)
-    ok(s3["mob"] and s3["outIn"] == "header" and s3["out"] and s3["user"], "넓은 창의 휴대폰 화면: 로그아웃 · 사용자가 머리글에 있음 (사라지지 않음)")
+    ok(s3["mob"] and s3["outIn"] == "header" and s3["user"], "넓은 창의 휴대폰 화면: 관리 단추가 머리글에 있음")
     A.evaluate("()=>mobSet('auto')"); settle(A, 400)
     ok(A.evaluate(NAVST)["outIn"] == "nav", "PC 화면으로 돌아오면 다시 사이드바 아래 칸")
     A.set_viewport_size({"width": 700, "height": 900}); settle(A, 600)      # 한 번에 좁힘 (화면 반쪽 붙이기)
     s4 = A.evaluate(NAVST)
-    ok(s4["mob"] and s4["outIn"] == "header" and s4["out"], "창을 한 번에 좁혀도(1400 → 700) 로그아웃 단추가 있음")
+    ok(s4["mob"] and s4["outIn"] == "header", "창을 한 번에 좁혀도(1400 → 700) 관리 단추가 머리글에 있음")
     A.set_viewport_size({"width": 1399, "height": 900}); settle(A, 600)
     s5 = A.evaluate(NAVST)
-    ok(not s5["side"] and not s5["mob"] and s5["outIn"] == "header" and s5["gh"] == "" and s5["order"].endswith("copyInfo,srvUser,hdrPw,hdrOut,hdrBk"),
+    ok(not s5["side"] and not s5["mob"] and s5["outIn"] == "header" and s5["gh"] == "" and s5["order"].endswith("hdrAdm,copyInfo,hdrBk"),
        f"창 1399px: 위쪽 탭 · 머리글 단추는 원래 순서 ({s5['order'][-48:]})")
     # 표 밀도: 사이드바 옆에서도 관리대장 테마의 좁은 여백 · 작은 머리글을 씀 / 카드 여백
     A.evaluate("()=>{state.nf.status='';go('ncr')}"); settle(A, 350)
@@ -135,7 +135,7 @@ def run(c):
       for(const b of [...document.querySelectorAll('#nav button')]){b.click();await wait(500);
         o.push({t:b.textContent,over:document.documentElement.scrollWidth-innerWidth,navH:document.querySelector('#nav').offsetHeight})}
       return o}""")
-    ok(len(r) >= 4 and all(x["over"] <= 0 and x["navH"] < 60 for x in r), f"관리 화면 (390px): 탭 {len(r)}개 모두 옆으로 넘치지 않음 · 탭은 한 줄 ({[x['over'] for x in r]})")
+    ok(len(r) >= 2 and all(x["over"] <= 0 and x["navH"] < 60 for x in r), f"관리 화면 (390px): 탭 {len(r)}개 모두 옆으로 넘치지 않음 · 탭은 한 줄 ({[x['over'] for x in r]})")
     B.set_viewport_size(vp); B.goto(back); settle(B, 800)
 
     # 좁은 창의 대시보드 할 일: 줄이 세로로 쌓일 때 구분 · 대상 · 내용의 왼쪽이 같은 자리
@@ -214,8 +214,6 @@ def run(c):
     A.reload(); settle(A, 1200)
     ri = A.evaluate("({n:db.defects.length,got:db.defects.filter(d=>/일괄등록 시험/.test(d.desc||d.content||JSON.stringify(d))).length})")
     ok(not pv["dis"] and ri["n"] == n0 + 2 and ri["got"] == 2, f"엑셀 일괄 등록 (서버판): 2건 붙여넣어 등록 → 새로 열어도 남음 ({n0} → {ri['n']}건 · 미리보기 {pv['prev'][:40]!r})")
-    vw = c.C.evaluate("""async()=>{go('defect');await new Promise(r=>setTimeout(r,300));return [...document.querySelectorAll('.pltool button')].map(b=>b.textContent.trim()).join('|')}""")
-    ok("엑셀 내보내기" in vw and "일괄 등록" not in vw, f"조회 권한: 엑셀 메뉴에 일괄 등록 없음 ({vw})")
     A.set_viewport_size(vpT); settle(A, 300)
 
     # 진행 현황: 건이 많아도 왼쪽 표가 상자 밖으로 넘치지 않고 아래 글과 겹치지 않음 (낮은 창)
@@ -241,7 +239,7 @@ def run(c):
     back = B.url
     B.goto(back.split("/")[0] + "//" + back.split("/")[2] + "/admin"); settle(B, 800)
     tabs = B.evaluate("()=>[...document.querySelectorAll('#nav button')].map(b=>b.textContent)")
-    ok(len(tabs) == 4 and not any("버전" in x or "업데이트" in x for x in tabs), f"관리 화면: ‘버전 · 업데이트’ 탭 없음 ({tabs})")
+    ok(len(tabs) == 2 and not any("버전" in x or "업데이트" in x for x in tabs), f"관리 화면: ‘버전 · 업데이트’ 탭 없음 ({tabs})")
     B.goto(back); settle(B, 800)
 
     # 서버판 전용 (v2.0.0): 서버 없이 index.html 을 직접 열면 안내만 보이고, 브라우저의 예전 데이터를 읽거나 쓰지 않음

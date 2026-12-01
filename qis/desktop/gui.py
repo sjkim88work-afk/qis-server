@@ -9,11 +9,10 @@ from __future__ import annotations
 import logging
 import re
 import shutil
-import sys
 import tempfile
 import threading
+from datetime import datetime
 import webbrowser
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .. import __build__, __version__
@@ -50,10 +49,10 @@ class DesktopApi:
         return False
 
     # 첫 실행 · 모드 바꾸기 화면
-    def setup(self, d):
-        if not self._ok("setup"):
+    def conn(self, d):
+        if not self._ok("conn"):
             return None
-        return self._c.apply_setup(d if isinstance(d, dict) else {})
+        return self._c.apply_conn(d if isinstance(d, dict) else {})
 
     def storage(self, action):
         if not self._ok("storage"):
@@ -154,7 +153,6 @@ class Controller:
                     self.missing_data = t
         self.lock = InstanceLock(self.data_dir)
         self.cfg = None
-        self.settings = None
         self.runner: core.ServerRunner | None = None
         self.window = None
         self.state = "init"          # setup · app · busy · recover
@@ -194,13 +192,10 @@ class Controller:
             return 1
         try:
             self.cfg = core.desktop_config(self.data_dir)
-            self.settings = core.DesktopSettings.load(self.data_dir)
             first_html, first_url = self._first_screen()
             core.mark_running(self.data_dir)
             shutil.rmtree(Path(tempfile.gettempdir()) / OPEN_DIR, ignore_errors=True)   # 지난번 열어본 첨부 정리
             webview.settings["ALLOW_DOWNLOADS"] = True
-            if self.cfg.https:
-                webview.settings["IGNORE_SSL_ERRORS"] = True   # 자기 PC(127.0.0.1)로만 접속 — 사내 인증서 이름 불일치 허용
             self.window = webview.create_window(
                 TITLE, url=first_url, html=first_html, js_api=self.api, width=1440, height=920,
                 min_size=(900, 600), menu=self.menu.build(), text_select=True, zoomable=True)
@@ -271,7 +266,7 @@ class Controller:
 
     # ------------------------------------------------------------ 서버 · 화면
     def _first_screen(self):
-        """(html, url) — 손상 의심 → 복구 화면, 첫 실행 → 처음 설정, 아니면 서버를 켜고 QIS 화면."""
+        """(html, url) — 손상 의심 → 복구 화면, 아니면 서버를 켜고 QIS 화면 (처음 설정 없음)."""
         if core.was_unclean(self.data_dir):
             problem = core.check_db(self.cfg)
             log.warning("지난 실행이 정상 종료되지 않음 — DB 검사: %s", problem)
@@ -279,19 +274,15 @@ class Controller:
                 self.state = "recover"
                 lb = core.latest_backup(self.cfg)
                 return pages.recover_page(problem, lb.name if lb else ""), None
-        if not self.settings.mode:
-            self.state = "setup"
-            return self._setup_html(), None
         try:
             return None, self._start_server()
         except Exception as e:
             log.exception("서버 시작 실패")
-            self.state = "setup"
             return self._setup_html(error=f"시작하지 못했습니다: {e}"), None
 
     def _start_server(self) -> str:
-        core.prepare(self.cfg, self.settings)
-        self.runner = core.ServerRunner(self.cfg, self.settings).start()
+        core.prepare(self.cfg)
+        self.runner = core.ServerRunner(self.cfg).start()
         self._own_bases.add(self.runner.base_url)
         self.state = "app"
         return self.runner.enter_url
@@ -305,43 +296,33 @@ class Controller:
             self.show(html=self._setup_html(error=f"시작하지 못했습니다: {e}"))
 
     def _setup_html(self, error: str = "") -> str:
-        """서버가 켜지기 전에 보이는 화면: 처음이면 처음 설정, 설정을 마친 뒤 (포트 충돌 등으로 못 켬) 면 프로그램 설정 › 접속."""
-        s, c = self.settings, self.cfg
-        if s.mode:
-            self.state = "settings"
-            return self._settings_html("conn", error)
-        self.state = "setup"
-        return pages.setup_page(admin=s.setup_user or "admin", admin_name=s.setup_name, port=c.port,
-                                error=error, scope=s.lan_scope if s.setup_user else "local", version=__version__)
+        """서버를 못 켰을 때(포트 사용 중 등) 보이는 화면: 프로그램 설정 › 접속 (포트를 바꿔 다시 시작)."""
+        self.state = "settings"
+        return self._settings_html("conn", error)
 
     # ------------------------------------------------------------ 프로그램 설정 (접속 · 저장 위치 · 정보)
     def _settings_html(self, tab: str = "conn", msg: str = "") -> str:
-        s, c, r = self.settings, self.cfg, self.runner
+        c, r = self.cfg, self.runner
         kw = {}
         if tab == "store":
             kw["store"] = core.storage_info(c, r.app if r else None)
         elif tab == "info":
-            scope = {"local": "이 PC만", "lan": "사내망 전체", "tailscale": "Tailscale 만"}.get(s.lan_scope, "")
-            kw["about"] = {"rows": [("버전", f"{__version__} (빌드 {__build__})"), ("접속 범위", scope),
+            kw["about"] = {"rows": [("버전", f"{__version__} (빌드 {__build__})"),
                                     ("데이터 폴더", self.data_dir), ("자동 백업 폴더", c.backup_path),
                                     ("기록 파일", self.data_dir / "logs" / "desktop.log")], "copyright": COPYRIGHT}
         else:
             tab = "conn"
             try:
-                user, name = core.admin_info(c, s.setup_user)
+                name = r.app.state.user["name"] if r and r.running else core.prepare(c)["name"]
             except Exception:
-                log.exception("관리자 정보를 읽지 못함")
-                user, name = s.setup_user or "admin", ""
-            addrs = []
-            if r and r.running and r.scope != "local":
-                from ..launcher import _lan_addresses
-                addrs = ([f"{r.scheme}://{r.ts_ip}:{r.port}"] if r.ts_ip else []) if r.scope == "tailscale" else list(_lan_addresses(r.cfg))
-            kw["conn"] = {"admin": user, "admin_name": name, "port": c.port, "scope": s.lan_scope, "addresses": addrs}
+                log.exception("담당자 이름을 읽지 못함")
+                name = ""
+            kw["conn"] = {"name": name, "port": c.port, "running": bool(r and r.running)}
         return pages.settings_page(tab, version=__version__, msg=msg, can_move=self.home is not None, **kw)
 
     def m_settings(self, tab: str = "conn", msg: str = ""):
         if self.state not in ("app", "settings") or not (self.runner or self.state == "settings"):
-            self.tell("먼저 처음 설정을 마치고 QIS를 시작하세요")
+            self.tell("QIS 를 시작한 뒤 여세요")
             return
         if self.state == "app":
             self.flush_screen()
@@ -351,20 +332,7 @@ class Controller:
     def settings_tab(self, tab: str):
         if self.state != "settings":
             return
-        if tab == "addr":                      # 접속 안내 (주소 · 방화벽) 화면
-            if self.runner and self.runner.scope != "local":
-                self.state = "app"
-                self.show(html=self.lan_html())
-            return
         self.show(html=self._settings_html(tab))
-
-    def lan_html(self) -> str:
-        from ..launcher import _lan_addresses
-        r = self.runner
-        if r.scope == "tailscale":
-            addrs = [f"{r.scheme}://{r.ts_ip}:{r.port}"] if r.ts_ip else []
-            return pages.lan_info_page(addrs, r.port, sys.platform.startswith("win"), https=r.cfg.https, tailscale=True)
-        return pages.lan_info_page(_lan_addresses(r.cfg), r.port, sys.platform.startswith("win"), https=r.cfg.https)
 
     def show(self, html=None, url=None):
         if url:
@@ -399,51 +367,34 @@ class Controller:
             self.state = "app"
             self.show(url=self.runner.enter_url)
 
-    # ------------------------------------------------------------ 모드 · 복구 화면
-    def apply_setup(self, d: dict):
-        if self.state not in ("setup", "settings"):
+    # ------------------------------------------------------------ 접속 설정 · 복구 화면
+    def apply_conn(self, d: dict):
+        """프로그램 설정 › 접속: 담당자 이름 · 포트를 적용하고 QIS 를 다시 켠다."""
+        if self.state != "settings":
             return {"error": "지금은 바꿀 수 없습니다"}
-        from_settings = self.state == "settings"
         if not self._op.acquire(blocking=False):
             return {"error": "다른 작업이 진행 중입니다"}
         try:
-            scope = d.get("scope")
-            if scope not in core.SCOPES:
-                return {"error": "접속 범위를 고르세요"}
-            port = self.cfg.port
-            if scope != "local":
-                try:
-                    port = int(str(d.get("port") or "8080").strip())
-                    assert 1 <= port <= 65535
-                except (ValueError, AssertionError):
-                    return {"error": "포트는 1~65535 숫자입니다"}
+            try:
+                port = int(str(d.get("port") or "8080").strip())
+                assert 1 <= port <= 65535
+            except (ValueError, AssertionError):
+                return {"error": "포트는 1~65535 숫자입니다"}
             if self.runner:
                 self.runner.stop()
                 self.runner = None
             try:
-                core.set_lan_admin(self.cfg, str(d.get("admin") or ""), str(d.get("admin_name") or ""),
-                                   str(d.get("password") or ""), keep_password=bool(self.settings.mode))
+                core.prepare(self.cfg, str(d.get("name") or ""))
                 if port != self.cfg.port:
                     self.cfg.port = port
                     self.cfg.save()
-                self.settings.lan_scope = scope
-                self.settings.mode = "lan"
-                self.settings.setup_user = str(d.get("admin") or "").strip()   # 다음에 ‘프로그램 설정 › 접속’ 를 열 때 채울 아이디
-                self.settings.setup_name = ""
-                url = self._start_server()
+                self._start_server()
             except Exception as e:
                 log.exception("설정 적용 실패")
-                self.state = "settings" if from_settings else "setup"
-                return {"error": str(e)}
-            self.settings.save(self.data_dir)
-            if from_settings:                  # 프로그램 설정에서 바꿈: 같은 화면으로 (주소가 있으면 그 화면에 보임)
                 self.state = "settings"
-                self.show(html=self._settings_html("conn", "바꿨습니다. QIS 를 다시 켰습니다." + (
-                    "" if scope == "local" else " 아래의 접속 주소로 다른 PC · 휴대폰에서 엽니다.")))
-            elif scope == "local":
-                self.show(url=url)
-            else:
-                self.show(html=self.lan_html())
+                return {"error": str(e)}
+            self.state = "settings"
+            self.show(html=self._settings_html("conn", "바꿨습니다. QIS 를 다시 켰습니다."))
             return {"ok": True}
         finally:
             self._op.release()
@@ -465,15 +416,8 @@ class Controller:
             except Exception as e:
                 log.exception("복원 실패")
                 return {"error": f"복원 실패: {e}"}
-        if not self.settings.mode:
-            self.state = "setup"
-            self.show(html=self._setup_html())
-            return {"ok": True}
         self.restart_server()
         return {"ok": True}
-
-    def m_switch_mode(self):
-        self.m_settings("conn")
 
     def m_storage(self):
         self.m_settings("store")
@@ -516,10 +460,7 @@ class Controller:
                 p = self._pick_folder(self.cfg.backup_path if self.cfg.backup_path.is_dir() else None)
                 if p:
                     try:
-                        new = core.set_backup_dir(self.cfg, p)
-                        if self.runner:                      # 켜져 있는 서버에도 바로 적용 (서버는 설정의 사본을 쓸 수 있음)
-                            self.runner.cfg.backup_dir = self.cfg.backup_dir
-                            self.runner.base_cfg.backup_dir = self.cfg.backup_dir
+                        new = core.set_backup_dir(self.cfg, p)   # 켜져 있는 서버도 같은 설정 객체를 쓰므로 바로 적용됨
                         log.info("자동 백업 폴더 변경: %s", new)
                         msg = f"자동 백업 폴더를 바꿨습니다: {new} — ‘지금 백업’ 으로 확인하세요. 예전 백업 파일은 그대로 있습니다."
                     except core.StorageError as e:
@@ -561,11 +502,9 @@ class Controller:
             log.info("데이터 폴더를 기존 데이터가 있는 곳으로 바꿈: %s", new)
             self._quit_after("다음부터 이 폴더의 데이터로 엽니다.\n" + str(new))
             return
-        n = self._lan_others() if self.runner and self.runner.scope != "local" else 0
         if not ask("QIS — 데이터 폴더 옮기기",
                    f"지금: {self.data_dir}\n새 폴더: {new}\n\n"
-                   + (f"지금 다른 사용자 {n}명이 접속해 있습니다. 옮기는 동안 접속이 끊깁니다.\n" if n else "")
-                   + "QIS 를 잠시 멈추고 데이터를 새 폴더로 복사합니다. 예전 폴더는 지우지 않습니다.\n끝나면 QIS 를 닫습니다. 다시 열면 새 폴더로 열립니다.\n\n옮길까요?"):
+                   "QIS 를 잠시 멈추고 데이터를 새 폴더로 복사합니다. 예전 폴더는 지우지 않습니다.\n끝나면 QIS 를 닫습니다. 다시 열면 새 폴더로 열립니다.\n\n옮길까요?"):
             return
         self.state = "busy"
         self.show(html=pages.busy_page("데이터 폴더를 옮기는 중…"))
@@ -597,33 +536,11 @@ class Controller:
         return False
 
     def _flush_and_close(self):
-        if self.runner and self.runner.scope != "local":
-            n = self._lan_others()
-            who = f"지금 다른 사용자 {n}명이 접속해 있습니다.\n" if n else ""
-            if not self.window.create_confirmation_dialog(
-                    "QIS — 사내 서버 끄기",
-                    f"{who}창을 닫으면 사내 서버도 꺼져 다른 PC · 휴대폰에서 QIS에 접속할 수 없게 됩니다.\n"
-                    "(다른 사용자가 작성 중이던 내용은 저장되지 않을 수 있습니다)\n\n그래도 닫을까요?"):
-                return
         if self.flush_screen() == 1 and not self.window.create_confirmation_dialog(
                 "QIS", "아직 저장하지 않은 내용이 있습니다 (작성 중인 창 등).\n그래도 닫을까요?"):
             return
         self._closing_ok = True
         self.window.destroy()
-
-    def _lan_others(self, minutes: int = 15) -> int:
-        """사내 서버 모드: 최근 minutes분 안에 다른 PC · 휴대폰에서 QIS를 쓴 사용자 수.
-        이 PC의 프로그램 창은 127.0.0.1 로 접속하므로 세지 않음."""
-        try:
-            db = self.runner.app.state.db
-            since = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat(timespec="milliseconds")
-            since = since.replace("+00:00", "Z")
-            r = db.q1("SELECT COUNT(DISTINCT user_id) n FROM sessions WHERE last_seen >= ? "
-                      "AND COALESCE(ip,'') NOT IN ('127.0.0.1','::1','localhost')", (since,))
-            return int(r["n"] or 0)
-        except Exception:
-            log.exception("접속 사용자 수 확인 실패")
-            return 0
 
     def _on_closed(self):
         import webview

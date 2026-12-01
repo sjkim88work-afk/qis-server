@@ -86,10 +86,8 @@
   body:not(.mob) nav button{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:42px;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--nav-ink);font-size:var(--fs-md);font-weight:500;text-align:left;white-space:normal;line-height:1.3}
   body:not(.mob) nav button:hover{background:rgba(255,255,255,.08);color:#fff}
   body:not(.mob) nav button.on{background:rgba(255,255,255,.14);color:#fff;font-weight:600;border:0}
-  /* 보정 — 아래 칸(사용자 · 비밀번호 · 관리 · 로그아웃)은 사이드바 아래에 붙여 둠: 창이 낮아도 로그아웃이 가려지지 않고 메뉴만 그 위에서 스크롤. 단추는 한 줄로 */
+  /* 보정 — 아래 칸(관리 · 저작권)은 사이드바 아래에 붙여 둠: 창이 낮아도 가려지지 않고 메뉴만 그 위에서 스크롤. 단추는 한 줄로 */
   body:not(.mob) nav .navft{position:sticky;bottom:0;z-index:1;margin:auto -10px 0;padding:10px 14px 12px;background:var(--nav);border-top:1px solid rgba(255,255,255,.14);display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--nav-sub)}
-  body:not(.mob) nav .navft #srvUser{flex:1 1 100%;font-size:var(--fs-md)!important;color:#fff;opacity:1!important;padding:0 4px 4px;white-space:normal;line-height:1.4}
-  body:not(.mob) nav .navft #srvUser span{color:var(--nav-sub)}
   body:not(.mob) nav .navft button.b{width:auto;flex:1 1 auto;justify-content:center;white-space:nowrap;background:rgba(255,255,255,.1);border-color:transparent;color:#fff;padding:5px 8px;font-size:var(--fs-sm);min-height:30px}
   body:not(.mob) nav .navft button.b:hover{background:rgba(255,255,255,.2);border-color:transparent}
   body:not(.mob) nav .navft #copyInfo{flex:1 1 100%;order:9;font-size:var(--fs-xs);opacity:1!important;padding:6px 4px 0;color:var(--nav-sub)}   /* 보정 — 투명도 .7 은 대비 3.4:1 → 1 (5.3:1) */

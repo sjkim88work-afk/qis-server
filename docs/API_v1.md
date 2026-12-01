@@ -1,29 +1,15 @@
 # 조회 API (`/api/v1`)
 
-다른 시스템(Power BI, 엑셀, 사내 프로그램)이 QIS 데이터를 읽는 주소입니다. [관계형 표](관계형_표.md)를 읽습니다.
+같은 PC의 다른 프로그램(엑셀, Power BI 등)이 QIS 데이터를 읽는 주소입니다. [관계형 표](관계형_표.md)를 읽습니다.
 
 - **읽기 전용입니다.** 저장은 QIS 화면으로만 합니다. 규칙 확인, 변경 이력, 동시 수정 처리가 화면의 저장 경로에 있기 때문입니다.
 - 지운 기록은 나오지 않습니다.
-- 코드: `qis/routes/v1.py`(주소) · `qis/query.py`(조회) · `qis/apikeys.py`(열쇠) · 시험: `tests/test_v1.py`
+- 코드: `qis/routes/v1.py`(주소) · `qis/query.py`(조회) · 시험: `tests/test_v1.py`
 
-## 1. 연동용 열쇠
+## 1. 접속
 
-서버 PC에서 만듭니다.
-
-```
-python -m qis apikey add "Power BI"     열쇠 만들기 — 열쇠는 이때 한 번만 보입니다
-python -m qis apikey list               목록 (이름표 · 이름 · 마지막 사용 · 상태)
-python -m qis apikey revoke 이름표      폐기 — 그 열쇠로는 바로 읽을 수 없게 됩니다
-```
-
-- 요청 헤더에 넣습니다: `Authorization: Bearer qis_…`
-- 열쇠로는 `/api/v1` 조회만 됩니다. 화면용 API, 저장, 관리 기능은 안 됩니다.
-- 서버에는 열쇠의 해시(SHA-256)만 남습니다. 열쇠를 잃어버리면 폐기하고 새로 만듭니다.
-- 쓰는 곳마다 열쇠를 따로 만드세요. 한 곳만 폐기할 수 있습니다.
-- 만들기와 폐기는 변경 이력에 남습니다.
-- 사내망 밖으로 나가는 연동이면 HTTPS를 켠 뒤에 쓰세요. HTTP에서는 열쇠가 그대로 보입니다.
-
-브라우저로 QIS에 로그인한 상태에서도 같은 주소를 열 수 있습니다 (모든 권한).
+- 접속 주소는 `http://127.0.0.1:<포트>/api/v1` 입니다. 기본 포트는 8080입니다.
+- QIS가 켜져 있는 동안 같은 PC에서만 읽을 수 있습니다.
 
 ## 2. 주소
 
@@ -52,7 +38,6 @@ python -m qis apikey revoke 이름표      폐기 — 그 열쇠로는 바로 �
 | 상태 | 뜻 | 응답 |
 |---|---|---|
 | 400 | 조건 형식이 틀림 (날짜, `limit` 등) | `{"error": "invalid", "message": "…"}` |
-| 401 | 열쇠가 없음 · 틀림 · 폐기됨 | `{"error": "http", "message": "…"}` |
 | 404 | 없는 기록 (지운 기록 포함) | `{"error": "not_found", "message": "…"}` |
 
 모르는 조건 이름은 무시합니다.
@@ -60,16 +45,16 @@ python -m qis apikey revoke 이름표      폐기 — 그 열쇠로는 바로 �
 ## 4. 예
 
 ```
-curl -H "Authorization: Bearer qis_…" "http://서버:8080/api/v1/suppliers/ppm?from=2026-10&to=2026-12"
-curl -H "Authorization: Bearer qis_…" "http://서버:8080/api/v1/defects?supplier_id=s1&from=2026-11-01&limit=500"
+curl "http://127.0.0.1:8080/api/v1/suppliers/ppm?from=2026-10&to=2026-12"
+curl "http://127.0.0.1:8080/api/v1/defects?supplier_id=s1&from=2026-11-01&limit=500"
 ```
 
 **엑셀 · Power BI (파워 쿼리)**
 
 ```
 let
-  Source = Json.Document(Web.Contents("http://서버:8080/api/v1/suppliers/ppm",
-             [Query = [from = "2026-07", limit = "1000"], Headers = [Authorization = "Bearer qis_…"]])),
+  Source = Json.Document(Web.Contents("http://127.0.0.1:8080/api/v1/suppliers/ppm",
+             [Query = [from = "2026-07", limit = "1000"]])),
   Rows = Table.FromRecords(Source[items])
 in
   Rows
@@ -79,8 +64,8 @@ in
 
 ```python
 import requests
-r = requests.get("http://서버:8080/api/v1/ncrs", params={"verify_result": "유효", "from": "2026-01-01"},
-                 headers={"Authorization": "Bearer qis_…"}, timeout=30)
+r = requests.get("http://127.0.0.1:8080/api/v1/ncrs", params={"verify_result": "유효", "from": "2026-01-01"},
+                 timeout=30)
 for n in r.json()["items"]:
     print(n["no"], n["supplier_name"], n["issue_date"])
 ```
@@ -89,5 +74,3 @@ for n in r.json()["items"]:
 
 - 저장용 API (불량 등록 · NCR 발행을 다른 시스템에서 하는 것). 만들려면 화면의 저장 경로와 같은 규칙 확인 · 이력 · 번호 매기기를 거치게 해야 합니다.
 - 월간 검토, RCA, 이슈, 신속대응, BOM 조회 (관계형 표가 아직 없음).
-- 열쇠별 권한 구분 · 요청 횟수 제한. 지금은 모든 열쇠가 `/api/v1` 전체를 읽습니다.
-- 열쇠 관리 화면. 지금은 서버 PC의 명령으로만 관리합니다.

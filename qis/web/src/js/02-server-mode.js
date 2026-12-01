@@ -10,7 +10,7 @@ let srvSeq = 0,
   srvBusy = null,
   srvAgain = false,
   srvTimer = null,
-  srvState = { ok: null, at: null, err: '', expired: false, pend: 0 },
+  srvState = { ok: null, at: null, err: '', pend: 0 },
   srvViewDirty = false;
 const SRV_SEP = '\u0001',
   srvKey = (c, id) => c + SRV_SEP + id;
@@ -19,7 +19,6 @@ const srvMark = (coll, id, rev) => {
   const o = srvLocal(coll, id);
   srvShadow.set(srvKey(coll, id), { rev, json: o == null ? 'null' : JSON.stringify(o) });
 };
-const srvCanAdmin = () => !!SRV && SRV.role === 'admin';
 async function srvApi(path, body) {
   let r;
   try {
@@ -37,11 +36,6 @@ async function srvApi(path, body) {
   try {
     j = await r.json();
   } catch (e) {}
-  if (r.status === 401) {
-    srvState.expired = true;
-    renderAlert();
-    throw new Error('로그인이 만료되었습니다');
-  }
   if (!r.ok) throw Object.assign(new Error((j && j.message) || '서버 오류 ' + r.status), { status: r.status });
   return j;
 }
@@ -163,14 +157,13 @@ function srvSync() {
       srvState.err = e.message;
       updateSaveInfo();
       renderAlert();
-      if (!srvState.expired) srvTimer = setTimeout(srvSync, ch.length ? 5000 : 15000);
+      srvTimer = setTimeout(srvSync, ch.length ? 5000 : 15000);
       return;
     }
     const wasDown = srvState.ok === false;
     srvState.ok = true;
     srvState.err = '';
     srvState.at = new Date();
-    srvState.expired = false;
     srvState.pend = 0;
     if (j.reload) {
       toast('변경이 많아 화면을 새로 불러옵니다');
@@ -253,7 +246,7 @@ function srvPersist() {
   updateSaveInfo();
   return Promise.resolve();
 }
-const srvUnsaved = () => !RO && (srvState.pend > 0 || (srvState.expired && srvCollect().length > 0));
+const srvUnsaved = () => !RO && srvState.pend > 0;
 // ---- 첨부 (사진 · 문서) ----
 const srvPhCache = new Map();
 async function srvPhotoGetMany(ids) {
@@ -266,7 +259,6 @@ async function srvPhotoGetMany(ids) {
   return ids.map((i) => srvPhCache.get(i)).filter(Boolean);
 }
 async function srvPhotoPut(recs) {
-  if (RO) throw new Error('조회 권한은 첨부할 수 없습니다');
   recs = (recs || []).filter((r) => r && r.id);
   let batch = [],
     size = 0;
@@ -296,55 +288,34 @@ async function srvPhotoAll() {
   return srvPhotoGetMany(j.ids || []);
 }
 // ---- 화면 ----
-async function srvLogout() {
-  try {
-    await srvSync();
-  } catch (e) {}
-  try {
-    await srvApi('/api/logout', {});
-  } catch (e) {}
-  location.href = '/login';
-}
-function srvAdminOnly() {
-  toast('관리자만 할 수 있습니다');
-}
 function srvPanel() {
-  const st = srvState,
-    R = { viewer: '조회', editor: '작성', admin: '관리자' };
+  const st = srvState;
   const btn = (lbl, fn, cls = '') => `<button class="b ${cls}" onclick="${fn}">${lbl}</button>`;
   return (
     sg(
-      '사내 서버',
+      '이 PC (QIS 프로그램)',
       sv(
         '연결',
-        '데이터는 사내 서버에 저장됩니다. 이 PC에는 남지 않습니다.',
+        '데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다 (메뉴 ‘파일 › 데이터 폴더 열기’).',
         `<span class="${st.ok === false ? 'bg bad' : 'bg ok'}">${st.ok === false ? '연결 끊김' : '연결됨'}</span> <span class="muted">${
           st.at ? '마지막 동기화 ' + loc(st.at.toISOString()) : ''
         }</span>`,
-      ) +
-        sv(
-          '로그인 사용자',
-          `${esc(SRV.name)} (${esc(SRV.user)}) · ${R[SRV.role] || SRV.role} 권한`,
-          `<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${btn(
-            '비밀번호 변경',
-            "location.href='/account'",
-          )}${btn('로그아웃', 'srvLogout()')}</span>`,
-        ),
+      ),
     ) +
     sg(
       '백업 · 변경 이력',
-      sv('서버 자동 백업', '매일 새벽 서버가 DB · 첨부를 백업 폴더에 저장합니다. 복원은 관리자가 서버에서 합니다.', '') +
+      sv('자동 백업', '하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다. 지금 백업 · 복원 · 가져오기는 메뉴 ‘파일 › 백업’에서 합니다.', '') +
         sv(
           '변경 이력',
-          '누가 · 언제 · 무엇을 바꿨는지 모든 저장 · 삭제가 기록됩니다.',
-          srvCanAdmin() ? btn('관리 화면 열기', "window.open('/admin','qisAdmin')", 'p') : '<span class="muted">관리자 화면에서 조회</span>',
+          '언제 · 무엇을 바꿨는지 모든 저장 · 삭제가 기록됩니다.',
+          btn('관리 화면 열기', "window.open('/admin','qisAdmin')", 'p'),
         ),
     ) +
     sg(
       '공유 · 내보내기',
       sv(
         '읽기 전용 공유',
-        '지금 데이터와 사진 · 첨부를 HTML 파일 하나로 만듭니다. 서버 밖으로 나가는 사본이니 받을 사람을 가려서 보내세요. 기준정보는 빼고 만듭니다. 사진이 많으면 파일이 큽니다.',
+        '지금 데이터와 사진 · 첨부를 HTML 파일 하나로 만듭니다. 밖으로 나가는 사본이니 받을 사람을 가려서 보내세요. 기준정보는 빼고 만듭니다. 사진이 많으면 파일이 큽니다.',
         btn('만들기 (사진 포함)', 'makeShareFile()'),
       ) +
         sv(
@@ -382,7 +353,7 @@ const bootReady = bootData().catch((e) => {
   dataReady = true;
 });
 function save() {
-  if (RO) return; // 공유본 · 조회 권한은 저장하지 않음
+  if (RO) return; // 공유본은 저장하지 않음
   if (!dataReady) {
     console.warn('데이터를 가져오기 전 저장 요청 — 무시');
     return;
@@ -415,11 +386,6 @@ function renderAlert() {
     return;
   }
   {
-    if (srvState.expired) {
-      b.style.display = 'flex';
-      b.innerHTML = `<span><b>로그인이 만료되었습니다.</b> 아직 서버에 보내지 못한 변경은 이 창에 남아 있습니다 — 창을 닫지 말고 다시 로그인하세요. 로그인하면 자동으로 저장됩니다.</span><span style="flex:1"></span><button class="b s p" onclick="window.open('/login','qisLogin')">다시 로그인</button><button class="b s" onclick="srvState.expired=false;srvSync()">저장 다시 시도</button>`;
-      return;
-    }
     if (srvState.ok === false) {
       b.style.display = 'flex';
       b.innerHTML = `<span>⚠ <b>서버에 연결할 수 없습니다</b> (${esc(srvState.err)}). ${
@@ -445,17 +411,13 @@ function updateSaveInfo() {
     if (e)
       e.textContent = loadFailed
         ? '⚠ 서버 연결 실패'
-        : st.expired
-          ? '⚠ 로그인 만료'
-          : st.ok === false
-            ? '⚠ 서버 연결 끊김'
-            : RO
-              ? '조회 권한 · 읽기 전용'
-              : (srvTimer || srvBusy) && st.pend
-                ? '서버에 저장 중…'
-                : t
-                  ? `서버 저장 ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`
-                  : '';
+        : st.ok === false
+          ? '⚠ 서버 연결 끊김'
+          : (srvTimer || srvBusy) && st.pend
+            ? '서버에 저장 중…'
+            : t
+              ? `서버 저장 ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`
+              : '';
     const l = $('#linkInfo');
     if (l) l.textContent = '';
   }

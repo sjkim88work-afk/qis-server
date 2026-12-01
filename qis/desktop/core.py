@@ -1,17 +1,12 @@
 """데스크톱 프로그램의 바탕 — 창(pywebview) 없이 동작 · 시험할 수 있는 부분.
 
-· 설정: 데이터 폴더의 desktop.json  {"mode": "lan" (처음 설정을 마침) | "", "lan_scope": 접속 범위}
-    접속 범위  local     이 PC만 — 127.0.0.1 에만 열고(외부 접속 차단) 빈 포트 자동 선택
-              lan       사내망 전체 — 0.0.0.0:qis.json 의 port
-              tailscale 이 PC + Tailscale 주소만
-    방식은 한 가지: 항상 아이디 · 비밀번호로 로그인. (예전의 ‘이 PC 혼자 쓰기’ 는 v2.0.2 에서 없앰 — 읽을 때 접속 범위 local 로 바꿈)
+· 혼자 쓰는 프로그램: 로그인 없음, 서버는 127.0.0.1:qis.json 의 port 에만 엶 (다른 PC 에서는 열리지 않음)
 · 서버 켜기/끄기: ServerRunner — 같은 프로세스 안의 uvicorn. 끌 때 WAL을 DB 파일에 합치고 닫음
 · 비정상 종료 감지: 켜는 동안 desktop.running 표시 파일, 정상 종료 때 지움 → 남아 있으면 다음 실행 때 DB 손상 검사
 · 가져오기 · 복원: 기존 restore · import 기능을 그대로 씀 (지금 DB는 지우지 않고 restore_before_<시각>/ 에 보관)
 """
 from __future__ import annotations
 
-import dataclasses
 import json
 import logging
 import os
@@ -24,86 +19,13 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from ..auth import Auth, AuthError, hash_pw, pw_problem
+from ..auth import ensure_local_user
 from ..config import Config, load_config
 from ..db import now, open_db, parse_db_url
 
 log = logging.getLogger("qis.desktop")
 
-MODES = ("lan",)                        # 설정을 마친 상태. 예전 값 "solo" 는 읽을 때 바꿈
-SCOPES = ("local", "lan", "tailscale")  # 접속 허용 범위
-SOLO_USER = "local"          # 예전 ‘이 PC 혼자 쓰기’ 의 로컬 관리자 아이디 — 옮겨 올 때만 씀
 RUNNING = "desktop.running"
-
-
-# ---------------------------------------------------------------- 설정
-@dataclasses.dataclass
-class DesktopSettings:
-    mode: str = ""               # 비어 있으면 처음 설정 화면부터. "lan" = 설정을 마침
-    lan_scope: str = "lan"       # 접속 범위: "local" = 이 PC만 · "lan" = 사내망 전체(0.0.0.0) · "tailscale" = 이 PC + Tailscale 주소(100.x)만
-    setup_user: str = ""         # 처음 설정 화면에 미리 채울 아이디 (예전 혼자 쓰기에서 옮겨 올 때 local)
-    setup_name: str = ""         # 처음 설정 화면에 미리 채울 이름
-
-    @staticmethod
-    def path(data_dir: Path) -> Path:
-        return Path(data_dir) / "desktop.json"
-
-    @classmethod
-    def load(cls, data_dir: Path) -> "DesktopSettings":
-        f = cls.path(data_dir)
-        s = cls()
-        if f.exists():
-            try:
-                d = json.loads(f.read_text(encoding="utf-8"))
-                if isinstance(d.get("mode"), str):
-                    s.mode = d["mode"]
-                if d.get("lan_scope") in SCOPES:
-                    s.lan_scope = d["lan_scope"]
-                for k in ("setup_user", "setup_name"):
-                    if isinstance(d.get(k), str):
-                        setattr(s, k, d[k])
-                if s.mode == "solo":
-                    # 예전 ‘이 PC 혼자 쓰기’: 접속 범위 ‘이 PC만’ 으로 옮김.
-                    # · 비밀번호로 잠가 쓰던 PC — 계정 local 과 그 비밀번호로 그대로 로그인
-                    # · 로그인 없이 쓰던 PC — 처음 설정 화면에서 비밀번호를 한 번 정함 (아이디 local · 이름은 미리 채움)
-                    s.lan_scope = "local"
-                    if d.get("solo_login"):
-                        s.mode = "lan"
-                    else:
-                        s.mode = ""
-                        s.setup_user = SOLO_USER
-                        s.setup_name = d.get("solo_name") if isinstance(d.get("solo_name"), str) else ""
-            except (OSError, ValueError):
-                log.exception("desktop.json 을 읽지 못함 — 첫 실행처럼 진행")
-        if s.mode not in MODES:
-            s.mode = ""
-        return s
-
-    def save(self, data_dir: Path) -> None:
-        f = self.path(data_dir)
-        tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps(dataclasses.asdict(self), ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(f)
-
-
-def tailscale_ip() -> str:
-    """이 PC의 Tailscale 주소(100.64.0.0/10). Tailscale 이 꺼져 있거나 없으면 ''.
-    Tailscale 안내 주소(100.100.100.100)로 가는 길에 쓰일 내 주소를 물어봄 — 실제로 보내는 것은 없음."""
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("100.100.100.100", 9))
-            ip = s.getsockname()[0]
-    except OSError:
-        return ""
-    return ip if is_tailscale_ip(ip) else ""
-
-
-def is_tailscale_ip(ip: str) -> bool:
-    try:
-        a, b = (int(x) for x in ip.split(".")[:2])
-    except ValueError:
-        return False
-    return a == 100 and 64 <= b <= 127
 
 
 def desktop_config(data_dir: Path) -> Config:
@@ -112,52 +34,6 @@ def desktop_config(data_dir: Path) -> Config:
     if not (cfg.data_dir / "qis.json").exists():
         cfg.save()
     return cfg
-
-
-# ---------------------------------------------------------------- 계정
-def admin_info(cfg: Config, username: str = "") -> tuple[str, str]:
-    """프로그램 설정 화면에 채울 관리자 (아이디, 이름): 적어 둔 아이디가 관리자면 그 계정, 아니면 첫 관리자."""
-    db = open_db(cfg)
-    try:
-        u = db.q1("SELECT username, name FROM users WHERE lower(username)=lower(?) AND role='admin' AND active=1", (username.strip(),)) if username else None
-        u = u or db.q1("SELECT username, name FROM users WHERE role='admin' AND active=1 ORDER BY id LIMIT 1")
-        return (u["username"], u["name"] or "") if u else (username or "admin", "")
-    finally:
-        db.close()
-
-
-def set_lan_admin(cfg: Config, username: str, name: str, password: str, *, keep_password: bool = False) -> dict:
-    """처음 설정 · 프로그램 설정 › 접속: 로그인할 관리자 계정을 만들거나(없으면) 비밀번호를 정함(있으면)."""
-    username = (username or "").strip()
-    name = (name or "").strip()
-    db = open_db(cfg)
-    try:
-        auth = Auth(db, cfg)
-        u = db.q1("SELECT * FROM users WHERE lower(username)=lower(?)", (username,))
-        if not u:
-            auth.create_user(username, name, "admin", password, must_change=False)
-        elif keep_password and not password:
-            # 프로그램 설정 › 접속에서 비밀번호를 비워 둠: 지금 쓰는 관리자 계정이면 그대로 (이름만 맞춤)
-            if u["role"] != "admin" or not u["active"]:
-                raise AuthError("이 아이디는 관리자 계정이 아닙니다 — 비밀번호를 넣어 관리자로 정하세요", "no_admin")
-            if name and name != u["name"]:
-                with db.tx() as c:
-                    c.execute("UPDATE users SET name=? WHERE id=?", (name, u["id"]))
-                    db.audit(c, action="user.update", coll="users", rec_id=str(u["id"]),
-                             label=f"{name} ({u['username']})", detail={"desktop": "setup"})
-        else:
-            p = pw_problem(password, username)
-            if p:
-                raise AuthError(p, "weak_password")
-            with db.tx() as c:
-                c.execute("UPDATE users SET pw_hash=?, role='admin', active=1, must_change=0, fail_count=0, "
-                          "locked_until=NULL, name=? WHERE id=?", (hash_pw(password), name or u["name"], u["id"]))
-                c.execute("DELETE FROM sessions WHERE user_id=?", (u["id"],))
-                db.audit(c, action="user.reset_password", coll="users", rec_id=str(u["id"]),
-                         label=f"{name or u['name']} ({u['username']})", detail={"desktop": "lan"})
-        return dict(db.q1("SELECT id, username, name, role FROM users WHERE lower(username)=lower(?)", (username,)))
-    finally:
-        db.close()
 
 
 # ---------------------------------------------------------------- 비정상 종료 · 손상 검사
@@ -200,10 +76,6 @@ def free_port(host: str = "127.0.0.1") -> int:
         return s.getsockname()[1]
 
 
-def lan_url(cfg: Config) -> str:
-    return f"{'https' if cfg.https else 'http'}://localhost:{cfg.port}"
-
-
 class PortInUse(Exception):
     pass
 
@@ -211,41 +83,28 @@ class PortInUse(Exception):
 class ServerRunner:
     """같은 프로세스 안에서 QIS 서버(uvicorn)를 켜고 끈다.
 
-    소켓을 먼저 직접 열어 uvicorn 에 넘긴다 — 빈 포트를 고른 뒤 다른 프로그램이 가로챌 틈이 없고,
-    어느 주소(127.0.0.1 / 0.0.0.0)에 열렸는지 확실히 알 수 있다.
+    소켓을 먼저 직접 열어 uvicorn 에 넘긴다 — 127.0.0.1 에 열렸는지 확실히 알 수 있다.
     """
 
-    def __init__(self, cfg: Config, settings: DesktopSettings):
-        self.base_cfg = cfg
+    def __init__(self, cfg: Config):
         self.cfg = cfg
-        self.settings = settings
-        self.mode = settings.mode
-        if self.mode not in MODES:
-            raise ValueError("처음 설정을 먼저 하세요")
-        # 실행마다 새 열쇠: '프로그램 창' 표시용 (로그인은 따로 필요)
+        # 실행마다 새 열쇠: '프로그램 창' 표시용
         self.token = secrets.token_urlsafe(32)
         self.app = None
         self.server = None
         self.thread = None
         self.sock = None
-        self.socks = []
-        self.scope = settings.lan_scope if settings.lan_scope in SCOPES else "lan"
-        self.host = "127.0.0.1" if self.scope == "local" else (cfg.host or "0.0.0.0")
+        self.host = "127.0.0.1"
         self.port = 0
-        self.ts_ip = ""              # 접속 범위가 tailscale 일 때 실제로 연 Tailscale 주소 ('' = 못 찾음 → 이 PC 에서만 열림)
 
     # -- 주소
     @property
-    def scheme(self) -> str:
-        return "https" if self.cfg.https else "http"
-
-    @property
     def base_url(self) -> str:
-        return f"{self.scheme}://127.0.0.1:{self.port}"
+        return f"http://127.0.0.1:{self.port}"
 
     @property
     def enter_url(self) -> str:
-        """창이 처음 여는 주소: 프로그램 창 표시 쿠키를 붙이고 QIS 로 (로그인하지 않았으면 로그인 화면)."""
+        """창이 처음 여는 주소: 프로그램 창 표시 쿠키를 붙이고 QIS 로."""
         return f"{self.base_url}/desktop/window?k={self.token}"
 
     @property
@@ -253,18 +112,6 @@ class ServerRunner:
         return self.sock.getsockname()[:2] if self.sock else ("", 0)
 
     # -- 켜기
-    def _runtime_cfg(self) -> Config:
-        c = self.base_cfg
-        if self.scope == "local":
-            # 이 PC만: 이 PC 안에서만 열림, HTTPS 불필요 (qis.json 은 바꾸지 않음)
-            return dataclasses.replace(c, host="127.0.0.1", ssl_certfile="", ssl_keyfile="")
-        if self.scope == "tailscale":
-            # 이 PC(127.0.0.1) + Tailscale 주소에만 엶 — 사내망 주소로는 연결 자체가 안 됨. 추가 소켓은 start() 에서
-            return dataclasses.replace(c, host="127.0.0.1")
-        if c.host in ("127.0.0.1", "localhost"):
-            return c          # 사용자가 일부러 127.0.0.1 로 정한 경우(Tailscale 개인 사용 등)는 존중
-        return dataclasses.replace(c, host="0.0.0.0")
-
     def _open_socket(self, host: str, port: int) -> socket.socket:
         fam = socket.AF_INET6 if ":" in host else socket.AF_INET
         s = socket.socket(fam, socket.SOCK_STREAM)
@@ -283,32 +130,14 @@ class ServerRunner:
         import uvicorn
         from ..app import create_app
 
-        self.cfg = self._runtime_cfg()
-        self.host = self.cfg.host
-        self.sock = self._open_socket(self.host, 0 if self.scope == "local" else int(self.cfg.port))
+        self.sock = self._open_socket(self.host, int(self.cfg.port))
         self.port = self.sock.getsockname()[1]
-        self.socks = [self.sock]
-        self.ts_ip = ""
-        if self.scope == "tailscale":
-            ip = tailscale_ip()
-            if ip:
-                try:
-                    self.socks.append(self._open_socket(ip, self.port))
-                    self.ts_ip = ip
-                except PortInUse:
-                    log.exception("Tailscale 주소 %s:%s 를 열지 못함 — 이 PC 에서만 열림", ip, self.port)
-            else:
-                log.warning("접속 범위가 Tailscale 인데 Tailscale 주소를 찾지 못함 — 이 PC 에서만 열림")
-        desktop = {"mode": self.mode, "token": self.token, "scope": self.scope}
         try:
-            self.app = create_app(self.cfg, desktop=desktop)
-            kw = {}
-            if self.cfg.https:
-                kw.update(ssl_certfile=self.cfg.ssl_certfile, ssl_keyfile=self.cfg.ssl_keyfile)
+            self.app = create_app(self.cfg, desktop={"token": self.token})
             ucfg = uvicorn.Config(self.app, log_config=None, access_log=False, proxy_headers=False,
-                                  lifespan="on", timeout_graceful_shutdown=5, **kw)
+                                  lifespan="on", timeout_graceful_shutdown=5)
             self.server = uvicorn.Server(ucfg)
-            self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": list(self.socks)},
+            self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [self.sock]},
                                            name="qis-server", daemon=True)
             self.thread.start()
             t0 = time.time()
@@ -321,7 +150,7 @@ class ServerRunner:
         except BaseException:
             self.stop()
             raise
-        log.info("서버 시작 %s %s:%s", self.scope, self.host, self.port)
+        log.info("서버 시작 %s:%s", self.host, self.port)
         return self
 
     @property
@@ -353,30 +182,25 @@ class ServerRunner:
             except Exception:
                 pass
             self.app = None
-        for sk in (self.socks or ([self.sock] if self.sock else [])):
+        if self.sock:
             try:
-                sk.close()
+                self.sock.close()
             except OSError:
                 pass
         self.sock = None
-        self.socks = []
         self.server = None
         self.thread = None
         log.info("서버 종료")
 
 
 # ---------------------------------------------------------------- 시작 준비 (창이 뜨기 전)
-def prepare(cfg: Config, settings: DesktopSettings) -> None:
-    """DB · 계정을 준비. 로그인할 관리자 계정이 이미 있어야 함."""
-    if settings.mode not in MODES:
-        raise ValueError("처음 설정을 먼저 하세요")
+def prepare(cfg: Config, name: str | None = None) -> dict:
+    """DB 와 로컬 사용자를 준비 (DB 파일이 없으면 만듦). name 을 주면 담당자 이름을 바꾼다. 사용자 행을 돌려줌."""
     db = open_db(cfg)
     try:
-        n = db.q1("SELECT COUNT(*) n FROM users WHERE role='admin' AND active=1")["n"]
+        return ensure_local_user(db, name)
     finally:
         db.close()
-    if not n:
-        raise AuthError("로그인할 관리자 계정이 필요합니다", "no_admin")
 
 
 # ---------------------------------------------------------------- 저장 위치 (데이터 폴더 · 자동 백업 폴더)

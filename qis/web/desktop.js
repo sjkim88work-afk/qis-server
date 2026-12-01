@@ -22,7 +22,6 @@
       return w;
     }
     if(/^\/(?!\/)/.test(u)){
-      if(/^\/login/.test(u)){withApi(function(a){a.open_page(u)});return null}   // 다시 로그인: 이 창의 미저장 내용을 지키려고 새 창
       // 관리 화면 등: 보내지 않은 변경을 먼저 저장한 뒤 이 창에서 이동 ('QIS로 돌아가기'로 복귀)
       Promise.resolve(typeof window.srvSync==='function'?window.srvSync():0).catch(function(){}).then(function(){location.href=u});
       return null;
@@ -57,17 +56,7 @@
   // ---- 서버가 맡는 기능 → 프로그램 메뉴 ----
   document.addEventListener('DOMContentLoaded',function(){
     if(typeof window.exportJSON==='function')window.exportJSON=function(){
-      if(info.role!=='admin'){say('관리자만 할 수 있습니다');return}
       withApi(function(a){a.export_backup().then(function(r){if(r)say(r)})});
     };
-    if(typeof window.srvPanel==='function'){
-      var orig=window.srvPanel;
-      window.srvPanel=function(){var h=orig.apply(this,arguments);
-        h=h.replace('매일 새벽 서버가 DB · 첨부를 백업 폴더에 저장합니다. 복원은 관리자가 서버에서 합니다.',
-          '하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다. 지금 백업 · 복원 · 가져오기는 프로그램 메뉴 ‘파일’에서 합니다.');
-        h=h.replace('사내 서버','이 PC (QIS 프로그램)').replace('데이터는 사내 서버에 저장됩니다. 이 PC에는 남지 않습니다.',
-          '데이터는 이 PC의 QIS 데이터 폴더에 저장됩니다 (메뉴 ‘파일 › 데이터 폴더 열기’).');
-        return h};
-    }
   });
 })();

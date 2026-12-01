@@ -22,8 +22,6 @@ from .relational import Relational
 
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs")
 DOCS = ("settings", "bom")              # coll='doc' 인 단일 문서
-MASTER = ("suppliers", "parts")
-EDITOR_SETTINGS_KEYS = {"owners"}       # 작성자가 바꿀 수 있는 설정 (불량 담당자 추가 등)
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 SKIP_DIFF = {"updatedAt", "_dirty"}
 NO_CONFLICT = SKIP_DIFF | {"createdAt"}   # 동시 수정 판정에서 빼는 자동 항목
@@ -89,10 +87,6 @@ def diff(old: dict | None, new: dict | None) -> dict:
     return out
 
 
-class Forbidden(Exception):
-    pass
-
-
 class Store:
     def __init__(self, db: DB, cfg):
         self.db = db
@@ -114,26 +108,6 @@ class Store:
         return [{"coll": r["coll"], "id": r["id"], "rev": r["rev"], "by": r["updated_by"],
                  "data": None if r["deleted"] else json.loads(r["data"])} for r in rows]
 
-    # ---- 권한 ----
-    @staticmethod
-    def check(user, coll, rid, cur: dict | None, new: dict | None, cur_deleted: bool):
-        role = user["role"]
-        if role == "admin":
-            return
-        if role != "editor":
-            raise Forbidden("조회 권한은 저장할 수 없습니다")
-        if coll == "doc":
-            if rid == "bom":
-                raise Forbidden("BOM 변경은 관리자만 할 수 있습니다")
-            if rid == "settings":
-                ch = {k for k in set(cur or {}) | set(new or {}) if (cur or {}).get(k) != (new or {}).get(k)}
-                added = {k for k in ch if k not in (cur or {})}   # 새 버전 화면이 채우는 기본값
-                if cur is None or ch - EDITOR_SETTINGS_KEYS - added:
-                    raise Forbidden("설정 변경은 관리자만 할 수 있습니다")
-                return
-        if coll in MASTER and new is None and cur is not None and not cur_deleted:
-            raise Forbidden("기준정보(협력사 · 부품) 삭제는 관리자만 할 수 있습니다")
-
     # ---- 쓰기 ----
     @property
     def rules_mode(self) -> str:
@@ -147,8 +121,6 @@ class Store:
             for ch in changes:
                 try:
                     results.append(self._apply(c, user, ch, ip))
-                except Forbidden as e:
-                    results.append(self._reject(c, ch, "forbidden", str(e)))
                 except ValueError as e:
                     results.append(self._reject(c, ch, "invalid", str(e)))
             # NCR · RCA 번호 중복 알림 (저장은 하고 알려줌)
@@ -202,17 +174,13 @@ class Store:
         if new is None:  # 삭제
             if not row or cur_deleted:
                 return {"coll": coll, "id": rid, "ok": True, "rev": row["rev"] if row else 0}
-            self.check(user, coll, rid, cur, None, False)
             action, result = "delete", None
         elif not row:
-            self.check(user, coll, rid, None, new, False)
             action, result = "create", new
         elif cur_deleted:
-            self.check(user, coll, rid, None, new, False)
             action, result = "restore", new
         elif base_rev == row["rev"]:
             result = new
-            self.check(user, coll, rid, cur, result, False)
             action = "update"
         else:
             # 그 사이 다른 사람이 고침 → 항목별 합치기
@@ -228,7 +196,6 @@ class Store:
                 else:
                     result.pop(k, None)
             merged = True
-            self.check(user, coll, rid, cur, result, False)
             action = "update"
 
         d = diff(cur if not cur_deleted else None, result)

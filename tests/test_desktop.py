@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from qis.auth import AuthError
 from qis.desktop import core, pages
 from qis.desktop.lock import AlreadyRunning, InstanceLock
 from qis.desktop.paths import user_data_dir
@@ -44,29 +43,21 @@ def data(tmp_path):
     return d
 
 
-PW = "Qadm2026x"
-LOCAL = dict(mode="lan", lan_scope="local")     # 접속 범위 ‘이 PC만’
-SETUP = {"admin": "admin", "admin_name": "김선중", "password": PW, "scope": "local"}
-
-
-def login(op, r, user="admin", pw=PW):
-    """프로그램 창처럼 들어감: 창 표시 쿠키 → 로그인."""
-    get(op, r.enter_url)
-    return get(op, r.base_url + "/api/login", data=json.dumps({"username": user, "password": pw}).encode(),
-               headers={"Content-Type": "application/json", "X-QIS": "1"})
+def conn(port=None):
+    """프로그램 설정 › 접속 입력 (담당자 이름 · 포트)."""
+    return {"name": "김선중", "port": str(port or core.free_port())}
 
 
 def local_runner(data, name="김선중"):
     cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "admin", name, PW)
-    st = core.DesktopSettings(**LOCAL)
-    core.prepare(cfg, st)
-    return cfg, core.ServerRunner(cfg, st).start()
+    cfg.port = core.free_port()
+    core.prepare(cfg, name)
+    return cfg, core.ServerRunner(cfg).start()
 
 
 @pytest.fixture()
 def solo(data):
-    """접속 범위 ‘이 PC만’ 으로 켠 서버 (예전의 혼자 쓰기 자리)."""
+    """이 PC 에서만 열린 서버."""
     cfg, r = local_runner(data)
     yield cfg, r
     r.stop()
@@ -99,82 +90,24 @@ def test_instance_lock(data):
         assert b.held
 
 
-def test_settings_roundtrip(data):
-    assert core.DesktopSettings.load(data).mode == ""          # 첫 실행
-    core.DesktopSettings(mode="lan", lan_scope="local", setup_user="admin").save(data)
-    s = core.DesktopSettings.load(data)
-    assert (s.mode, s.lan_scope, s.setup_user) == ("lan", "local", "admin")
-    core.DesktopSettings.path(data).write_text('{"mode":"weird"}', encoding="utf-8")
-    assert core.DesktopSettings.load(data).mode == ""          # 모르는 값은 첫 실행처럼
-
-
-def test_legacy_solo_settings_move_to_local_scope(data):
-    f = core.DesktopSettings.path(data)
-    f.write_text('{"mode":"solo","solo_name":"김선중"}', encoding="utf-8")            # 예전: 로그인 없이 혼자 쓰기
-    s = core.DesktopSettings.load(data)
-    assert (s.mode, s.lan_scope, s.setup_user, s.setup_name) == ("", "local", "local", "김선중")   # 처음 설정을 한 번 거침
-    f.write_text('{"mode":"solo","solo_name":"김선중","solo_login":true}', encoding="utf-8")   # 예전: 비밀번호로 잠금
-    s = core.DesktopSettings.load(data)
-    assert (s.mode, s.lan_scope) == ("lan", "local")                                   # 설정 없이 그대로 열림 (계정 local)
-
-
-def test_local_scope_localhost_only_and_login(solo):
+def test_localhost_only_and_no_login(solo):
     cfg, r = solo
     host, port = r.bound
-    assert host == "127.0.0.1" and port == r.port and port != cfg.port   # 이 PC 안에서만 · 빈 포트
+    assert host == "127.0.0.1" and port == r.port == cfg.port          # 이 PC 안에서만 · 설정한 포트
     op = opener()
-    st, body, url = get(op, r.base_url + "/")
-    assert url.endswith("/login") and 'id="u"' in body and "qisOneUser" not in body   # 로그인 화면 (창이 아니면 아이디를 채우지 않음)
-    assert get(opener(), r.base_url + "/desktop/enter?k=" + r.token)[0] == 404   # 자동 입장 경로 없음
-    assert get(opener(), r.base_url + "/desktop/window?k=wrong")[0] == 403
-    st, body, url = get(op, r.enter_url)
-    assert url.endswith("/login") and 'id="qisOneUser"' in body and '"admin"' in body   # 프로그램 창 · 계정 한 개: 아이디를 미리 채움
-    st, body, _ = login(op, r, pw="wrong")
-    assert st == 400
-    st, body, _ = login(op, r)
-    assert st == 200, body
-    st, body, url = get(op, r.base_url + "/")
-    assert st == 200 and '"desktop": "local"' in body and '"name": "김선중"' in body and "/desktop.js" in body
-    st, body, _ = get(op, r.base_url + "/api/boot")
-    assert st == 200 and json.loads(body)["user"]["role"] == "admin"
-    # 변경 저장도 됨
-    st, body, _ = get(op, r.base_url + "/api/sync", data=json.dumps({"since": 0, "changes": [
-        {"coll": "suppliers", "id": "s1", "rev": 0, "data": {"id": "s1", "name": "가나"}}]}).encode(),
-        headers={"Content-Type": "application/json", "X-QIS": "1"})
-    assert st == 200, body
-    st, _, _ = get(op, r.base_url + "/desktop.js")
-    assert st == 200
-    # 프로그램 창에는 pywebview 다리(new Function · eval)가 돌도록 unsafe-eval 허용, 일반 접속에는 없음
-    req = urllib.request.Request(r.base_url + "/")
-    with op.open(req, timeout=10) as resp:
-        assert "'unsafe-eval'" in resp.headers["Content-Security-Policy"]
-    with opener().open(r.base_url + "/login", timeout=10) as resp:
-        assert "'unsafe-eval'" not in resp.headers["Content-Security-Policy"]
-
-
-def test_solo_ignores_lan_host(data):
-    cfg = core.desktop_config(data)
-    cfg.host = "0.0.0.0"
-    cfg.save()
-    core.set_lan_admin(cfg, "admin", "관리자", PW)
-    st = core.DesktopSettings(**LOCAL)
-    core.prepare(cfg, st)
-    r = core.ServerRunner(cfg, st).start()
-    try:
-        assert r.bound[0] == "127.0.0.1"
-    finally:
-        r.stop()
+    st, body, url = get(op, r.enter_url)                               # 창 표시 쿠키 → 바로 QIS 화면 (로그인 없음)
+    assert st == 200 and url.rstrip("/") == r.base_url and 'id="qisServer"' in body and '"name": "김선중"' in body
+    assert get(op, r.base_url + "/api/boot")[0] == 200
+    assert get(op, r.base_url + "/login")[0] == 404
+    boot = json.loads(get(op, r.base_url + "/api/boot")[1])
+    assert boot["user"] == {"id": boot["user"]["id"], "username": "local", "name": "김선중", "role": "admin"}
 
 
 def test_stop_cleans_up(data):
-    cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "admin", "관리자", PW)
-    st = core.DesktopSettings(**LOCAL)
-    core.prepare(cfg, st)
-    r = core.ServerRunner(cfg, st).start()
+    cfg, r = local_runner(data, "관리자")
     port, th = r.port, r.thread
     op = opener()
-    assert login(op, r)[0] == 200
+    assert get(op, r.enter_url)[0] == 200
     get(op, r.base_url + "/api/sync", data=json.dumps({"since": 0, "changes": [
         {"coll": "parts", "id": "p1", "rev": 0, "data": {"id": "p1", "partNo": "A-1"}}]}).encode(),
         headers={"Content-Type": "application/json", "X-QIS": "1"})
@@ -189,51 +122,20 @@ def test_stop_cleans_up(data):
     r.stop()                                                     # 두 번 불러도 안전
 
 
-def test_lan_mode_login(data):
+def test_port_in_use(data):
     cfg = core.desktop_config(data)
-    cfg.port = core.free_port()
-    st = core.DesktopSettings(mode="lan")
-    with pytest.raises(core.AuthError):
-        core.prepare(cfg, st)                                    # 관리자 계정 없이는 시작 안 함
-    core.set_lan_admin(cfg, "admin", "관리자", "Qadm2026x")
-    core.prepare(cfg, st)
-    r = core.ServerRunner(cfg, st).start()
-    try:
-        assert r.bound == ("0.0.0.0", cfg.port)                  # 사내망 공개 · 정한 포트
-        st_, body, url = get(opener(), r.base_url + "/")
-        assert url.endswith("/login") and 'id="u"' in body       # 일반 로그인 화면
-        st_, _, _ = get(opener(), r.base_url + f"/desktop/enter?k={r.token}")
-        assert st_ == 404                                        # 자동 입장 없음
-        op = opener()
-        st_, body, _ = get(op, r.base_url + "/api/login", data=json.dumps({"username": "admin", "password": "Qadm2026x"}).encode(),
-                           headers={"Content-Type": "application/json", "X-QIS": "1"})
-        assert st_ == 200, body
-        st_, body, _ = get(op, r.base_url + "/")
-        assert '"desktop"' not in body and "/desktop.js" not in body   # 팀원 브라우저: 일반 서버 화면 그대로
-        st_, _, _ = get(op, r.base_url + "/desktop/window?k=wrong")
-        assert st_ == 403
-        st_, body, url = get(op, r.enter_url)                          # 프로그램 창: 표시 쿠키 → 창 보조 붙음
-        assert url == r.base_url + "/" and '"desktop": "lan"' in body and "/desktop.js" in body
-    finally:
-        r.stop()
-    # 이미 있는 아이디면 비밀번호를 새로 정함
-    core.set_lan_admin(cfg, "admin", "관리자", "Qnew2026y")
-
-
-def test_lan_port_in_use(data):
-    cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "admin", "관리자", "Qadm2026x")
+    core.prepare(cfg, "관리자")
     with socket.socket() as s:
-        s.bind(("0.0.0.0", 0))
+        s.bind(("127.0.0.1", 0))
         s.listen()
         cfg.port = s.getsockname()[1]
         with pytest.raises(core.PortInUse):
-            core.ServerRunner(cfg, core.DesktopSettings(mode="lan")).start()
+            core.ServerRunner(cfg).start()
 
 
 def test_unclean_shutdown_check(data):
     cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "admin", "나", PW)
+    core.prepare(cfg, "나")
     assert not core.was_unclean(data)
     core.mark_running(data)
     assert core.was_unclean(data)                                # 표시 파일이 남으면 비정상 종료
@@ -248,7 +150,7 @@ def test_unclean_shutdown_check(data):
 
 def test_import_json_backup(data):
     cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "admin", "나", PW)
+    core.prepare(cfg, "나")
     r = core.import_json_backup(cfg, SAMPLE)
     assert r["imported"]["defects"] == 5 and not r["kept"]
     with pytest.raises(ValueError):
@@ -257,13 +159,13 @@ def test_import_json_backup(data):
     keep = Path(r["kept"])
     assert keep.is_dir() and (keep / "qis.db").exists()          # 이전 DB 보관
     con = sqlite3.connect(str(data / "qis.db"))
-    assert con.execute("SELECT COUNT(*) FROM users WHERE username='admin'").fetchone()[0] == 1   # 계정 유지
+    assert con.execute("SELECT name FROM users WHERE username='local'").fetchone()[0] == "나"   # 담당자 유지
     assert con.execute("SELECT COUNT(*) FROM records WHERE coll='defects'").fetchone()[0] == 5
     con.close()
 
 
 def test_import_server_folder(tmp_path, data):
-    from qis.auth import Auth
+    from qis.auth import ensure_local_user
     from qis.config import Config
     from qis.db import open_db
     from qis.files import Files
@@ -272,22 +174,21 @@ def test_import_server_folder(tmp_path, data):
     old.data_dir = tmp_path / "server" / "data"
     old.save()
     db = open_db(old)
-    Auth(db, old).create_user("admin", "관리자", "admin", "Qadm2026x", must_change=False)
-    u = db.q1("SELECT * FROM users WHERE username='admin'")
+    u = ensure_local_user(db, "관리자")
     Store(db, old).import_backup(u, json.loads(SAMPLE.read_text(encoding="utf-8")))
     Files(db, old).put_many(u, [{"id": "ph1", "name": "a.png", "data": "data:image/png;base64,AAAA"}])
     db.close()                                    # WAL 파일이 남은 상태 그대로 가져와도 됨
     cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "local", "나", PW)
+    cfg.port = core.free_port()
+    core.prepare(cfg, "나")
     r = core.import_server_folder(cfg, tmp_path / "server")      # data 위 폴더를 골라도 찾음
     assert r["records"].get("defects") == 5 and r["files_filled"] >= 1
     assert list(cfg.files_dir.rglob("*.json"))
-    st = core.DesktopSettings(**LOCAL)
-    core.prepare(cfg, st)                          # 가져온 뒤: 서버판의 관리자 계정으로 로그인
-    run = core.ServerRunner(cfg, st).start()
+    core.prepare(cfg)
+    run = core.ServerRunner(cfg).start()
     try:
         op = opener()
-        assert login(op, run)[0] == 200
+        assert get(op, run.enter_url)[0] == 200
         boot = json.loads(get(op, run.base_url + "/api/boot")[1])
         assert boot
     finally:
@@ -334,76 +235,15 @@ def ctl(data):
     c = Controller(data)
     c.lock.acquire()
     c.cfg = core.desktop_config(data)
-    c.settings = core.DesktopSettings.load(data)
+    c.cfg.port = core.free_port()
     html, url = c._first_screen()
-    assert c.state == "setup" and "QIS 처음 설정" in html and "사용 방식" not in html and url is None     # 첫 실행: 처음 설정 (방식 고르기 없음)
+    assert c.state == "app" and html is None and url == c.runner.enter_url     # 첫 실행도 설정 없이 바로 QIS
     c.window = FakeWindow()
     yield c
     c.shutdown()
 
 
-def test_controller_setup_and_switch(ctl, data):
-    assert "접속 범위" in ctl.apply_setup({**SETUP, "scope": "solo"})["error"]      # 모르는 범위
-    assert "8자" in ctl.apply_setup({**SETUP, "password": "short"})["error"]       # 약한 비밀번호
-    r = ctl.apply_setup(SETUP)
-    assert r == {"ok": True} and ctl.state == "app"
-    assert ctl.runner.bound[0] == "127.0.0.1" and ctl.window.loaded[-1] == ("url", ctl.runner.enter_url)   # 이 PC만: 바로 QIS (로그인 화면)
-    s = core.DesktopSettings.load(data)
-    assert (s.mode, s.lan_scope, s.setup_user) == ("lan", "local", "admin")
-    assert ctl.apply_setup(SETUP)["error"]                            # 설정 화면이 아닐 때는 거부 (화면에서 함부로 못 바꿈)
-    ctl.m_settings()
-    assert ctl.state == "settings"
-    html = ctl.window.loaded[-1][1]
-    assert "프로그램 설정" in html and 'value="admin"' in html and 'value="김선중"' in html and "비워 두기" in html   # 아이디 · 이름이 채워져 있음
-    assert "이미 있는 아이디면" not in html and 'class="on" data-tab="conn"' in html and "QIS로 돌아가기" in html
-    assert "포트" in ctl.apply_setup({**SETUP, "scope": "lan", "port": "0"})["error"]
-    port = core.free_port()
-    r = ctl.apply_setup({"admin": "admin", "admin_name": "", "password": "", "scope": "lan", "port": str(port)})   # 비밀번호를 비워 두면 그대로
-    assert r == {"ok": True}, r
-    assert ctl.runner.bound == ("0.0.0.0", port) and ctl.state == "settings"            # 같은 화면으로 돌아옴
-    assert "바꿨습니다" in ctl.window.loaded[-1][1] and "value=lan checked" in ctl.window.loaded[-1][1]
-    assert core.desktop_config(data).port == port                     # 포트는 qis.json 에 저장
-    assert login(opener(), ctl.runner)[0] == 200                      # 처음 정한 비밀번호로 로그인
-    assert ctl.apply_setup({"admin": "nobody", "admin_name": "누구", "password": "", "scope": "local"})["error"]   # 없는 아이디 + 빈 비밀번호
-    assert ctl.apply_setup({"admin": "admin", "password": "Qnew2026y", "scope": "local"}) == {"ok": True}
-    assert ctl.runner.bound[0] == "127.0.0.1"
-    assert login(opener(), ctl.runner)[0] == 400 and login(opener(), ctl.runner, pw="Qnew2026y")[0] == 200   # 비밀번호를 새로 정함
-
-
-def test_controller_first_setup_needs_password(ctl, data):
-    assert ctl.apply_setup({"admin": "admin", "admin_name": "김", "password": "", "scope": "local"})["error"]
-    assert ctl.state == "setup" and core.DesktopSettings.load(data).mode == ""
-
-
-def test_controller_legacy_solo_goes_through_setup_once(data):
-    """예전 ‘혼자 쓰기 (로그인 없음)’: 업데이트 후 처음 열면 설정 화면 — 아이디 local · 이름이 채워져 있고, 비밀번호를 정하면 기록은 그대로."""
-    from qis.desktop.gui import Controller
-    cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "local", "김선중", "Old" + PW)             # 예전 자동 입장 계정 (비밀번호는 아무도 모름)
-    core.import_json_backup(cfg, SAMPLE)
-    core.DesktopSettings.path(data).write_text('{"mode":"solo","solo_name":"김선중"}', encoding="utf-8")
-    c = Controller(data)
-    c.lock.acquire()
-    try:
-        c.cfg, c.settings = core.desktop_config(data), core.DesktopSettings.load(data)
-        html, url = c._first_screen()
-        assert c.state == "setup" and url is None and 'value="local"' in html and 'value="김선중"' in html
-        assert 'value=local checked' in html                           # 접속 범위는 ‘이 PC만’
-        c.window = FakeWindow()
-        assert c.apply_setup({"admin": "local", "admin_name": "김선중", "password": PW, "scope": "local"}) == {"ok": True}
-        op = opener()
-        assert login(op, c.runner, "local")[0] == 200
-        con = sqlite3.connect(str(data / "qis.db"))
-        assert con.execute("SELECT COUNT(*) FROM records WHERE coll='defects'").fetchone()[0] == 5
-        con.close()
-        assert json.loads(get(op, c.runner.base_url + "/api/boot")[1])["user"]["username"] == "local"
-    finally:
-        c.shutdown()
-
-
 def test_controller_close_and_shutdown(ctl, data):
-    assert ctl._on_closing() is True                                   # 고르는 화면: 바로 닫힘
-    assert ctl.apply_setup(SETUP) == {"ok": True}
     core.mark_running(data)
     assert ctl._on_closing() is False                                  # QIS 화면: 먼저 저장 확인
     for _ in range(50):
@@ -419,11 +259,7 @@ def test_controller_close_and_shutdown(ctl, data):
 
 def test_controller_recover(data):
     from qis.desktop.gui import Controller
-    cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "admin", "관리자", PW)
-    core.DesktopSettings(**LOCAL).save(data)
-    core.prepare(cfg, core.DesktopSettings(**LOCAL))
-    run = core.ServerRunner(cfg, core.DesktopSettings(**LOCAL)).start()
+    cfg, run = local_runner(data, "관리자")
     run.app.state.backup.run("manual")
     run.stop()
     core.mark_running(data)                                            # 지난번 비정상 종료
@@ -431,7 +267,8 @@ def test_controller_recover(data):
     c = Controller(data)
     c.lock.acquire()
     try:
-        c.cfg, c.settings = core.desktop_config(data), core.DesktopSettings.load(data)
+        c.cfg = core.desktop_config(data)
+        c.cfg.port = cfg.port
         html, _ = c._first_screen()
         assert c.state == "recover" and "최근 백업으로 복원" in html
         c.window = FakeWindow()
@@ -529,122 +366,10 @@ def _wait_destroyed(w, n=60):
     return w.destroyed
 
 
-def test_lan_close_warns_about_other_users(ctl, data):
-    port = core.free_port()
-    assert ctl.apply_setup({"scope": "lan", "admin": "admin", "admin_name": "관리자", "password": "Qadm2026x",
-                            "port": str(port)}) == {"ok": True}
-    db = ctl.runner.app.state.db
-    uid = db.q1("SELECT id FROM users WHERE username='admin'")["id"]
-    with db.tx() as c:                                          # 다른 PC(10.0.0.5)에서 방금 쓴 세션 + 이 PC 창 세션
-        c.execute("INSERT INTO sessions(token_hash,user_id,created_at,last_seen,ip) VALUES('t1',?,?,?,'10.0.0.5')",
-                  (uid, core.now(), core.now()))
-        c.execute("INSERT INTO sessions(token_hash,user_id,created_at,last_seen,ip) VALUES('t2',?,?,?,'127.0.0.1')",
-                  (uid, core.now(), core.now()))
-    assert ctl._lan_others() == 1
-    ctl.window.confirm = False                                  # '아니요' → 닫히지 않음
-    assert ctl._on_closing() is False
-    import time
-    time.sleep(0.3)
-    assert not ctl.window.destroyed and "다른 사용자 1명" in ctl.window.dialogs[-1]
-    assert "사내 서버도 꺼져" in ctl.window.dialogs[-1]
-    ctl.window.confirm = True                                   # '예' → 닫힘
-    assert ctl._on_closing() is False and _wait_destroyed(ctl.window)
-
-
-def test_local_scope_close_has_no_lan_warning(ctl, data):
-    assert ctl.apply_setup(SETUP) == {"ok": True}
+def test_close_asks_only_about_unsaved_work(ctl, data):
     ctl.window.confirm = False
     assert ctl._on_closing() is False and _wait_destroyed(ctl.window)
     assert not any("사내 서버" in d for d in ctl.window.dialogs)
-
-
-def test_weak_admin_password_rejected(data):
-    cfg = core.desktop_config(data)
-    with pytest.raises(AuthError):
-        core.set_lan_admin(cfg, "admin", "김", "1234")
-
-
-def test_login_page_prefills_only_for_one_user_in_local_window(data):
-    cfg, r = local_runner(data)
-    try:
-        op = opener()
-        assert 'id="qisOneUser"' in get(op, r.enter_url)[1]
-        db = r.app.state.db
-        from qis.auth import Auth
-        Auth(db, r.cfg).create_user("kim", "김", "editor", "Edit2026pwx", must_change=False)
-        assert 'id="qisOneUser"' not in get(opener(), r.enter_url)[1]      # 계정이 두 개면 채우지 않음
-    finally:
-        r.stop()
-
-
-# ---------------------------------------------------------------- 접속 범위: Tailscale 만
-def _own_ip():
-    import socket
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("10.255.255.255", 1))
-            ip = s.getsockname()[0]
-    except OSError:
-        return ""
-    return "" if ip.startswith("127.") else ip
-
-
-def test_tailscale_ip_range():
-    assert core.is_tailscale_ip("100.64.0.1") and core.is_tailscale_ip("100.127.255.254")
-    assert not core.is_tailscale_ip("100.63.0.1") and not core.is_tailscale_ip("100.128.0.1")
-    assert not core.is_tailscale_ip("192.168.0.5") and not core.is_tailscale_ip("")
-    assert core.tailscale_ip() == "" or core.is_tailscale_ip(core.tailscale_ip())
-
-
-def test_lan_scope_saved(data):
-    st = core.DesktopSettings(mode="lan", lan_scope="tailscale")
-    st.save(data)
-    assert core.DesktopSettings.load(data).lan_scope == "tailscale"
-    (data / "desktop.json").write_text('{"mode":"lan","lan_scope":"everything"}', encoding="utf-8")
-    assert core.DesktopSettings.load(data).lan_scope == "lan"     # 모르는 값은 기본으로
-
-
-def test_tailscale_scope_without_tailscale(data, monkeypatch):
-    """Tailscale 이 없으면 이 PC 에서만 열림 — 사내망으로 새지 않음."""
-    monkeypatch.setattr(core, "tailscale_ip", lambda: "")
-    cfg = core.desktop_config(data)
-    cfg.port = core.free_port()
-    st = core.DesktopSettings(mode="lan", lan_scope="tailscale")
-    core.set_lan_admin(cfg, "admin", "관리자", "Qadm2026x")
-    core.prepare(cfg, st)
-    r = core.ServerRunner(cfg, st).start()
-    try:
-        assert r.bound == ("127.0.0.1", cfg.port) and r.ts_ip == "" and len(r.socks) == 1
-        assert get(opener(), r.base_url + "/healthz")[0] == 200
-        ip = _own_ip()
-        if ip:
-            with pytest.raises(OSError):
-                get(opener(), f"http://{ip}:{r.port}/healthz")   # 사내 IP 로는 연결 거부
-    finally:
-        r.stop()
-    assert "찾지 못했습니다" in pages.lan_info_page([], cfg.port, True, tailscale=True)
-
-
-def test_tailscale_scope_binds_only_that_address(data, monkeypatch):
-    """Tailscale 주소(시험에서는 이 PC 의 실제 주소로 대신)와 127.0.0.1 두 곳에만 열림."""
-    ip = _own_ip()
-    if not ip:
-        pytest.skip("네트워크 주소 없음")
-    monkeypatch.setattr(core, "tailscale_ip", lambda: ip)
-    cfg = core.desktop_config(data)
-    cfg.port = core.free_port()
-    st = core.DesktopSettings(mode="lan", lan_scope="tailscale")
-    core.set_lan_admin(cfg, "admin", "관리자", "Qadm2026x")
-    core.prepare(cfg, st)
-    r = core.ServerRunner(cfg, st).start()
-    try:
-        assert r.ts_ip == ip and sorted(s.getsockname()[0] for s in r.socks) == sorted(["127.0.0.1", ip])
-        assert get(opener(), r.base_url + "/healthz")[0] == 200
-        assert get(opener(), f"http://{ip}:{r.port}/healthz")[0] == 200
-    finally:
-        r.stop()
-    h = pages.lan_info_page([f"http://{ip}:{cfg.port}"], cfg.port, True, tailscale=True)
-    assert "remoteip=100.64.0.0/10" in h and ip in h
 
 
 def test_report_window_can_close(monkeypatch):
@@ -781,7 +506,7 @@ def test_set_backup_dir(data, tmp_path):
 def test_copy_data_dir(data, tmp_path):
     cfg, r = local_runner(data)
     op = opener()
-    assert login(op, r)[0] == 200
+    assert get(op, r.enter_url)[0] == 200
     H = {"Content-Type": "application/json", "X-QIS": "1"}
     get(op, r.base_url + "/api/sync", data=json.dumps({"since": 0, "changes": [
         {"coll": "suppliers", "id": "s1", "rev": 0, "data": {"id": "s1", "name": "가나"}}]}).encode(), headers=H)
@@ -798,7 +523,7 @@ def test_copy_data_dir(data, tmp_path):
     assert (data / "qis.db").is_file() and (data / core.OLD_NOTE).is_file()                             # 예전 폴더는 그대로 + 안내 파일
     con = sqlite3.connect(str(new / "qis.db"))
     assert con.execute("SELECT COUNT(*) FROM records WHERE coll='suppliers'").fetchone()[0] == 1
-    assert con.execute("SELECT COUNT(*) FROM users WHERE username='admin'").fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM users WHERE username='local'").fetchone()[0] == 1
     con.close()
     with pytest.raises(core.StorageError):
         core.copy_data_dir(data, new)                            # 이미 QIS 데이터가 있는 폴더: 덮어쓰지 않음
@@ -813,7 +538,7 @@ def test_copy_data_dir(data, tmp_path):
 
 def test_copy_data_dir_failure_leaves_nothing_behind(data, tmp_path, monkeypatch):
     cfg = core.desktop_config(data)
-    core.set_lan_admin(cfg, "admin", "관리자", PW)
+    core.prepare(cfg, "관리자")
     from qis.db import SqliteDB
     monkeypatch.setattr(SqliteDB, "check_file", staticmethod(lambda p: "깨짐"))
     new = tmp_path / "new"
@@ -827,7 +552,6 @@ def has_any(p):
 
 
 def test_controller_storage_backup_folder(ctl, data, tmp_path):
-    assert ctl.apply_setup(SETUP) == {"ok": True}
     assert ctl.apply_storage("pick_backup")["error"]             # 저장 위치 화면이 아닐 때는 거부
     ctl.m_storage()
     html = ctl.window.loaded[-1][1]
@@ -843,7 +567,7 @@ def test_controller_storage_backup_folder(ctl, data, tmp_path):
     assert "다른 폴더" in ctl.window.loaded[-1][1] and core.desktop_config(data).backup_path == nas
     ctl.api.settings_tab("info")                                 # 왼쪽 메뉴로 묶음을 바꿈
     html = ctl.window.loaded[-1][1]
-    assert 'class="on" data-tab="info"' in html and "desktop.log" in html and "이 PC만" in html
+    assert 'class="on" data-tab="info"' in html and "desktop.log" in html
     ctl.api.settings_tab("conn")
     assert 'class="on" data-tab="conn"' in ctl.window.loaded[-1][1] and ctl.state == "settings"
     ctl.api.go_app()
@@ -851,32 +575,30 @@ def test_controller_storage_backup_folder(ctl, data, tmp_path):
 
 
 def test_settings_screen_when_server_cannot_start(ctl, data):
-    """설정을 마친 뒤 서버를 못 켜면 (포트 충돌 등) 처음 설정이 아니고 프로그램 설정 › 접속이 나옴 — 비밀번호 없이 포트만 바꿀 수 있음."""
-    import socket
-    port = core.free_port()
-    assert ctl.apply_setup({**SETUP, "scope": "lan", "port": str(port)}) == {"ok": True}
+    """서버를 못 켜면 (포트 충돌 등) 프로그램 설정 › 접속이 나옴 — 포트를 바꿔 다시 시작할 수 있음."""
+    port = ctl.runner.port
     ctl.runner.stop()
     ctl.runner = None
     busy = socket.socket()
     busy.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
-    busy.bind(("0.0.0.0", port))
+    busy.bind(("127.0.0.1", port))
     busy.listen(1)
     try:
         ctl.restart_server()
         html = ctl.window.loaded[-1][1]
-        assert ctl.state == "settings" and "시작하지 못했습니다" in html and "QIS 처음 설정" not in html and "비워 두기" in html
+        assert ctl.state == "settings" and "시작하지 못했습니다" in html and "담당자" in html and "비밀번호" not in html
         port2 = core.free_port()
-        assert ctl.apply_setup({"admin": "admin", "admin_name": "", "password": "", "scope": "lan", "port": str(port2)}) == {"ok": True}
-        assert ctl.runner.bound == ("0.0.0.0", port2)
+        assert ctl.apply_conn({"name": "박담당", "port": str(port2)}) == {"ok": True}
+        assert ctl.runner.bound == ("127.0.0.1", port2) and ctl.runner.app.state.user["name"] == "박담당"
+        assert ctl.apply_conn({"name": "", "port": "abc"}) == {"error": "포트는 1~65535 숫자입니다"}
     finally:
         busy.close()
 
 
 def test_controller_move_data_folder(ctl, data, tmp_path):
     from qis.desktop.gui import Controller
-    assert ctl.apply_setup(SETUP) == {"ok": True}
     op = opener()
-    assert login(op, ctl.runner)[0] == 200
+    assert get(op, ctl.runner.enter_url)[0] == 200
     get(op, ctl.runner.base_url + "/api/sync", data=json.dumps({"since": 0, "changes": [
         {"coll": "parts", "id": "p1", "rev": 0, "data": {"id": "p1", "partNo": "A-1"}}]}).encode(),
         headers={"Content-Type": "application/json", "X-QIS": "1"})
@@ -911,12 +633,13 @@ def test_controller_move_data_folder(ctl, data, tmp_path):
         c2 = Controller()
         assert c2.data_dir == new and c2.missing_data is None
         c2.lock.acquire()
-        c2.cfg, c2.settings = core.desktop_config(c2.data_dir), core.DesktopSettings.load(c2.data_dir)
+        c2.cfg = core.desktop_config(c2.data_dir)
+        c2.cfg.port = core.free_port()
         _, url = c2._first_screen()
         try:
-            assert url and c2.state == "app"                     # 설정 · 계정이 그대로 — 처음 설정 화면이 아님
+            assert url and c2.state == "app"                     # 설정이 그대로 — 바로 QIS
             op = opener()
-            assert login(op, c2.runner)[0] == 200
+            assert get(op, c2.runner.enter_url)[0] == 200
             con = sqlite3.connect(str(new / "qis.db"))
             assert con.execute("SELECT COUNT(*) FROM records WHERE coll='parts'").fetchone()[0] == 1
             con.close()
@@ -931,10 +654,9 @@ def test_controller_move_data_folder(ctl, data, tmp_path):
 
 
 def test_controller_move_to_folder_that_has_data(ctl, data, tmp_path):
-    assert ctl.apply_setup(SETUP) == {"ok": True}
     other = tmp_path / "other"
     other.mkdir()
-    core.set_lan_admin(core.desktop_config(other), "admin", "다른", PW)
+    core.prepare(core.desktop_config(other), "다른")
     ctl.home = data
     ctl.m_storage()
     ctl._pick_folder = lambda start=None: other

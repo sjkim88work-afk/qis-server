@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 
-from qis.auth import Auth
 from qis.config import Config
 from qis.db import open_db
 from qis.rules import check_record, new_violations, next_no
@@ -193,12 +192,16 @@ def env(tmp_path):
     cfg.data_dir = tmp_path / "data"
     cfg.data_dir.mkdir()
     db = open_db(cfg)
-    a = Auth(db, cfg)
-    a.create_user("kim", "김작성", "editor", "Editor1234", must_change=False)
-    a.create_user("park", "박작성", "editor", "Editor1234", must_change=False)
-    us = {u: dict(db.q1("SELECT * FROM users WHERE username=?", (u,))) for u in ("kim", "park")}
+    us = {u: _user(db, u, n) for u, n in (("kim", "김작성"), ("park", "박작성"))}
     yield Store(db, cfg), cfg, us, db
     db.close()
+
+
+def _user(db, username, name):
+    """시험용 사용자 행 (로그인은 없지만 변경 이력의 '누가' 로 쓰임)."""
+    with db.tx() as c:
+        c.execute("INSERT INTO users(username,name,role,pw_hash,active,must_change) VALUES(?,?,'admin','',1,0)", (username, name))
+    return dict(db.q1("SELECT * FROM users WHERE username=?", (username,)))
 
 
 def put(st, user, coll, rid, data, rev=0):

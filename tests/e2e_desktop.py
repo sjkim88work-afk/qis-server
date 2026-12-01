@@ -1,5 +1,5 @@
 """데스크톱 창 보조(desktop.js) 브라우저 시험: python tests/e2e_desktop.py
-  내장 서버(혼자 쓰기 모드)를 켜고, 프로그램 창 대신 Chromium 에 가짜 window.pywebview.api 를 넣어
+  내장 서버를 켜고, 프로그램 창 대신 Chromium 에 가짜 window.pywebview.api 를 넣어
   자동 입장 · 버튼 정리 · 새 창 · 보고서 창 · 파일 저장 · 백업 저장이 프로그램 쪽으로 넘어가는지 확인한다.
 """
 import json
@@ -40,11 +40,10 @@ def calls(pg, name):
 def main():
     tmp = Path(tempfile.mkdtemp(prefix="qis_e2e_desktop_"))
     cfg = core.desktop_config(tmp)
-    core.set_lan_admin(cfg, "admin", "김선중", "Qadm2026x")
-    st = core.DesktopSettings(mode="lan", lan_scope="local")
-    core.prepare(cfg, st)
+    cfg.port = core.free_port()
+    core.prepare(cfg, "김선중")
     core.import_json_backup(cfg, Path(__file__).parent / "sample_backup.json")
-    r = core.ServerRunner(cfg, st).start()
+    r = core.ServerRunner(cfg).start()
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(executable_path=os.environ.get("QIS_CHROME") or None)
@@ -54,13 +53,9 @@ def main():
             errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.goto(r.enter_url)
-            pg.wait_for_selector("#p")
-            ok(pg.url.endswith("/login") and pg.input_value("#u") == "admin", "프로그램 창: 로그인 화면 · 계정이 한 개라서 아이디가 채워져 있음 (" + pg.url + ")")
-            pg.fill("#p", "Qadm2026x")
-            pg.press("#p", "Enter")
             pg.wait_for_function("typeof dataReady!=='undefined'&&dataReady")
             pg.wait_for_timeout(800)
-            ok(pg.url == r.base_url + "/", "로그인 후 QIS 화면: " + pg.url)
+            ok(pg.url == r.base_url + "/", "프로그램 창: 로그인 없이 바로 QIS 화면: " + pg.url)
             # pywebview 다리는 new Function · eval 로 만들어짐 — 프로그램 창의 CSP가 이를 막으면 창 ↔ 프로그램 연결이 죽음
             pg.route("**/csp_probe.js", lambda route: route.fulfill(content_type="text/javascript", body=
                 "try{window.__nf=new Function('return 1')()}catch(e){window.__nf='ERR '+e.name}"
@@ -68,12 +63,8 @@ def main():
             pg.evaluate("new Promise(r=>{var s=document.createElement('script');s.src='/csp_probe.js';s.onload=r;s.onerror=r;document.head.appendChild(s)})")
             ok(pg.evaluate("[window.__nf,window.__ev]") == [1, 2], "프로그램 창 CSP: new Function · eval 허용 (pywebview 다리)")
             ok(pg.evaluate("db.defects.length") == 5, "가져온 기록이 보임")
-            ok(pg.evaluate("SRV.desktop") == "local" and pg.evaluate("SRV.name") == "김선중", "접속 범위 ‘이 PC만’ · 이름")
-            ok(pg.is_visible("button[onclick='srvLogout()']"), "로그아웃 버튼 있음 (항상 로그인)")
-            # 다시 로그인 → 프로그램 새 창 (이 창의 미저장 내용 유지)
-            pg.evaluate("window.open('/login','qisLogin')")
-            pg.wait_for_timeout(100)
-            ok(calls(pg, "open_page") == [["open_page", "/login"]], "다시 로그인 → 프로그램 새 창")
+            ok(pg.evaluate("SRV.name") == "김선중" and pg.evaluate("SRV.role") == "admin", "담당자 이름 · 항상 관리자")
+            ok(pg.locator("button[onclick='srvLogout()']").count() == 0 and pg.locator("#srvUser").count() == 0, "로그아웃 · 사용자 표시 없음")
             # 보고서 창 → 프로그램 새 창(html)
             pg.evaluate("dashReport()")
             pg.wait_for_timeout(300)
@@ -105,7 +96,7 @@ def main():
             ok(gone == "", f"브라우저 폴더 · 파일 백업 기능 없음 ({gone or '없음'})")
             # 설정 › 데이터 문구
             panel = pg.evaluate("srvPanel()")
-            ok("이 PC의 QIS 데이터 폴더" in panel and "사내 서버에 저장" not in panel, "데이터 위치 안내 문구 (이 PC의 데이터 폴더)")
+            ok("이 PC의 데이터 폴더" in panel and "사내 서버에 저장" not in panel, "데이터 위치 안내 문구 (이 PC의 데이터 폴더)")
             # 변경 저장 → 서버
             pg.evaluate("db.suppliers.push({id:'sx1',name:'시험협력사',contacts:[]});persist()")
             pg.wait_for_timeout(1500)

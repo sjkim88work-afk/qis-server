@@ -69,7 +69,7 @@ function ncrFoot(m) {
     });
   if (id && m !== 'reply') B.push({ label: '전체 이력 · A3 보고서', fn: () => progOpen('ncr', id) }); // A3 는 진행 현황의 전체 이력에서 (건 종결 뒤)
   B.push({ label: '취소', fn: closeModal });
-  if (id && m === 'issue' && RO) B.push({ label: '통보서 출력', fn: () => printNotice(id) }); // 조회 권한: 저장 없이 출력만
+  if (id && m === 'issue' && RO) B.push({ label: '통보서 출력', fn: () => printNotice(id) }); // 공유본: 저장 없이 출력만
   if (m === 'issue')
     B.push({
       label: id ? '저장 후 통보서 출력' : '발행 후 통보서 출력',

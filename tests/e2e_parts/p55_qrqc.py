@@ -84,19 +84,12 @@ def run(c):
     ok(r["next"] and r["min"], "다음 번호는 겹치지 않고, 회의록 복사에 R 항목 · 오늘 기록이 들어감")
     ok(r["done"] and r["hidden"], "실제 완료일자를 넣으면 종결(G) · ‘종결’ 기록 · 진행 중 목록에서 빠짐")
 
-    # 서버 저장 → 조회 권한 화면: 보이지만 고칠 수 없음
+    # 서버 저장 → 다른 창에도 보임
     A.evaluate("srvSync()")
     settle(A, 1500)
     C.evaluate("srvSync()")
     settle(C, 1500)
-    r = C.evaluate("""async (id)=>{const wait=ms=>window.__settle(ms),o={};go('qrqc');state.qqf={status:'',ov:'',q:''};render();await wait(200);
-      o.has=!!qqById(id);o.add=!!document.querySelector('button[onclick="editQrqc()"]');
-      qqOpen(id,'cont');await wait(600);o.foot=[...document.querySelectorAll('#mfoot button')].map(b=>b.textContent).join();
-      o.dis=document.querySelector('#qqNote').disabled&&[...document.querySelectorAll('#qqEd button.qqsb')].every(b=>b.disabled);
-      o.files=document.querySelectorAll('#qqFiles .t').length;o.pick=!document.querySelector('#qqEd input[type=file]');o.form=!document.querySelector('#lgText')&&!document.querySelector('#lgOpenBtn');
-      mfDirty=false;closeModal(true);return o}""", qid)
-    ok(r["has"] and not r["add"], "조회 권한: 신속대응 건이 보이고 등록 단추는 없음")
-    ok(r["dis"] and r["pick"] and r["files"] == 2 and r["form"] and "저장" not in r["foot"] and "삭제" not in r["foot"], f"조회 권한: 항목 · 기록을 볼 수만 있음 (단추: {r['foot']})")
+    ok(C.evaluate("id=>!!qqById(id)", qid), "세 번째 창에도 신속대응 건이 보임")
 
     # 삭제 → 되돌리기
     r = A.evaluate("""async (id)=>{const wait=ms=>window.__settle(ms),o={},n0=db.qrqcs.length;await delQrqc(id);await wait(300);

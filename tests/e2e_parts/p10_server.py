@@ -1,4 +1,4 @@
-"""화면 시험 — 여러 사용자 · 권한 · 첨부 · 서버 끊김 · 로그인 만료 · 관리 화면
+"""화면 시험 — 여러 창 동시 사용 · 첨부 · 서버 끊김 · 관리 화면
    실행: python tests/e2e_browser.py tests/sample_backup.json --only server"""
 import json      # noqa: F401
 import os      # noqa: F401
@@ -11,21 +11,18 @@ from e2e_lib import ROOT, URL, logform, ok, settle, start      # noqa: F401
 def run(c):
     A, B, C, tmp, env, b = c.A, c.B, c.C, c.tmp, c.env, c.b
     ok(A.evaluate("db.defects.length") == 5 and A.evaluate("db.ncrs.length") == 2, "서버 데이터 불러옴 (불량 5 · NCR 2)")
-    ok("김작성" in A.inner_text("#srvUser") and "작성" in A.inner_text("#srvUser"), "상단에 사용자 · 권한")
+    ok(A.locator("#srvUser").count() == 0 and A.locator("#hdrOut").count() == 0 and A.locator("#hdrPw").count() == 0, "사용자 · 로그아웃 · 비밀번호 단추 없음")
     ok("서버 저장" in A.inner_text("#saveInfo") or A.inner_text("#saveInfo") == "", "저장 표시: " + A.inner_text("#saveInfo"))
-    ok(A.locator("#nav button:has-text('설정')").count() == 0 and B.locator("#nav button:has-text('설정')").count() == 1,
-       "설정 탭은 관리자만")
+    ok(A.locator("#nav button:has-text('설정')").count() == 1 and A.locator("#hdrAdm").count() == 1, "설정 탭 · 관리 단추가 있음 (항상 관리자)")
     B.evaluate("setS('company','한빛오토 품질','str')"); settle(B, 1000)
     A.evaluate("srvSync()"); settle(A, 700)
-    ok(A.evaluate("db.settings.company") == "한빛오토 품질", "관리자가 바꾼 설정 → 작성자 화면 반영")
-    ok("관리자만" not in A.inner_text("#toast"), "작성자 화면에 설정 거부 안내 없음")
+    ok(A.evaluate("db.settings.company") == "한빛오토 품질", "B 창에서 바꾼 설정 → A 창 반영")
 
-    # --- 1. 작성자 A 가 불량 수정 → B 에 반영 ---
+    # --- 1. A 창이 불량 수정 → B 에 반영 ---
     A.evaluate("()=>{const d=db.defects.find(x=>x.id==='d1');d.qty=12;touch(d);save()}")
     settle(A, 1200)
     B.evaluate("srvSync()"); settle(B, 800)
     ok(B.evaluate("db.defects.find(x=>x.id==='d1').qty") == 12, "A 수정 → B 화면에 반영")
-    ok("김작성" in B.inner_text("#toast"), "받아온 변경 안내: " + B.inner_text("#toast"))
 
     # --- 2. 동시 수정 (다른 항목) → 둘 다 남음 ---
     A.evaluate("()=>{clearInterval();const d=db.defects.find(x=>x.id==='d2');d.lot='LOT-A';touch(d)}")
@@ -69,16 +66,15 @@ def run(c):
     A.evaluate("srvSync()"); settle(A, 800)
     ok(A.evaluate("i=>issById(i).logs.some(l=>l.text==='B 기록')&&issStatus(issById(i))==='조사 중'", iid), "B 기록 → A 반영 · 조사 중")
     C.evaluate("srvSync()"); settle(C, 500); C.evaluate("go('issue')"); settle(C, 300)
-    ok(C.locator("#view button:has-text('이슈 등록'):visible").count() == 0 and "서버 이슈 시험" in C.inner_text("#view"), "조회: 이슈 보기만 (등록 버튼 없음)")
-    # 이슈 삭제: 조회는 삭제 버튼 없음 · 작성자 삭제 → 사진 휴지통 · 연결된 불량은 남고 연결만 끊김 · B 반영
+    ok("서버 이슈 시험" in C.inner_text("#view"), "세 번째 창에도 이슈 반영")
+    # 이슈 삭제: 사진 휴지통 · 연결된 불량은 남고 연결만 끊김 · B 반영
     C.evaluate("i=>issOpen(i)", iid); settle(C, 300)
-    ok(" 이슈" in C.locator("#modal.on #mt").inner_text() and C.locator("#modal.on #logBox ul.logs").count() == 1 and C.locator("#modal.on #logBox .lgc").count() == 0 and C.locator("#modal.on #logBox ul.logs .la button").count() == 0 and C.locator("#lgOpenBtn").count() == 0, "이슈 상세는 창(팝업)으로 열림 · 조회 권한은 기록 작성 칸 · 수정 단추 없음")
-    ok(C.locator("#modal button:has-text('삭제'):visible").count() == 0, "조회: 이슈 삭제 버튼 없음")
+    ok(" 이슈" in C.locator("#modal.on #mt").inner_text() and C.locator("#modal.on #logBox ul.logs").count() == 1, "이슈 상세는 창(팝업)으로 열림")
     C.evaluate("closeModal()"); settle(C, 200)
     ok(C.evaluate("state.issId===null && !document.querySelector('#modal').classList.contains('on')"), "상세 창 닫기 → 목록")
     A.evaluate("i=>{const d={id:'diss',date:today(),partNo:'P-ISS',qty:1,photos:[],issueId:i};db.defects.push(touch(d));issById(i).defectIds=['diss'];touch(issById(i));save()}", iid); settle(A, 1200)
     A.evaluate("i=>issOpen(i)", iid); settle(A, 300)
-    ok(A.locator("#mfoot button:has-text('삭제'):visible").count() == 1, "작성자: 이슈 상세에 삭제 버튼")
+    ok(A.locator("#mfoot button:has-text('삭제'):visible").count() == 1, "이슈 상세에 삭제 버튼")
     # 상세 창에서 기록 추가 → 창이 그대로 열린 채 갱신 · 수정 창을 닫으면 상세로 돌아옴
     logform(A); A.fill("#lgText", "창에서 쓴 기록"); A.click("#modal .lgc button.p:has-text('저장')"); settle(A, 400)
     ok(A.locator("#modal.on").count() == 1 and "창에서 쓴 기록" in A.inner_text("#modal ul.logs"), "상세 창에서 기록 추가 → 창 유지 · 갱신")
@@ -123,23 +119,16 @@ def run(c):
     ok(not A.evaluate("srvApi('/api/files/ids').then(j=>j.ids.includes('iph1'))"), "이슈 사진도 삭제 (서버 휴지통)")
     A.evaluate("()=>{removeRec('defects','diss');save()}"); settle(A, 800)
 
-    # --- 5. 권한: 작성자는 기준정보 삭제 · 설정 불가 ---
-    A.evaluate("delSup('s1')"); settle(A, 300)
-    ok("관리자만" in A.inner_text("#toast"), "작성자: 협력사 삭제 → 관리자만")
+    # --- 5. 기준정보 수정 · 설정 변경 (역할 없음 — 모두 됨) ---
     A.evaluate("()=>{db.settings.sevA=4;save()}"); settle(A, 1200)
-    ok(A.evaluate("db.settings.sevA") == 12, "작성자가 설정을 바꿔도 서버가 거부 → 되돌림")
+    B.evaluate("srvSync()"); settle(B, 600)
+    ok(B.evaluate("db.settings.sevA") == 4, "설정 변경 → 다른 창 반영")
+    A.evaluate("()=>{db.settings.sevA=12;save()}"); settle(A, 1200)        # 등급 기준은 뒤의 시험이 쓰므로 되돌림
+    B.evaluate("srvSync()"); settle(B, 600); C.evaluate("srvSync()"); settle(C, 600)
     A.evaluate("()=>{db.suppliers.find(s=>s.id==='s1').addr='평택';touch(db.suppliers.find(s=>s.id==='s1'));save()}"); settle(A, 1000)
     B.evaluate("srvSync()"); settle(B, 600)
-    ok(B.evaluate("db.suppliers.find(s=>s.id==='s1').addr") == "평택", "작성자: 협력사 정보 수정은 가능")
-
-    # --- 6. 조회 권한 ---
-    ok(C.locator(".roBar").count() == 1 and "조회 권한" in C.inner_text(".roBar"), "조회: 안내 줄")
-    C.evaluate("go('defect')"); settle(C, 300)
-    ok(C.locator("#view button:has-text('불량 등록'):visible").count() == 0, "조회: 등록 버튼 없음")
-    C.evaluate("()=>{db.defects[0].qty=999;save()}"); settle(C, 800)
-    C.evaluate("srvSync()"); settle(C, 500)
-    B.evaluate("srvSync()"); settle(B, 500)
-    ok(B.evaluate("db.defects.find(x=>x.id==='d1').qty") == 12, "조회 사용자는 저장 안 됨")
+    ok(B.evaluate("db.suppliers.find(s=>s.id==='s1').addr") == "평택", "협력사 정보 수정 → 다른 창 반영")
+    ok(C.locator(".roBar").count() == 0, "읽기 전용 안내 줄 없음 (조회 권한 없음)")
 
     # --- 7. 첨부: 기존 사진 · 통보서 파일 ---
     ok(C.evaluate("photoGetMany(['ph1']).then(a=>a.length)") == 1, "가져온 사진을 서버에서 읽음")
@@ -169,27 +158,12 @@ def run(c):
     B.evaluate("srvSync()"); settle(B, 700)
     ok(B.evaluate("db.defects.find(x=>x.id==='d4').qty") == 44, "끊긴 동안 고친 내용이 다시 연결 후 저장됨")
 
-    # --- 9. 로그인 만료 ---
-    import sqlite3
-    con = sqlite3.connect(os.path.join(tmp, "data", "qis.db"))
-    con.execute("DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE username='kim')"); con.commit(); con.close()
-    A.evaluate("()=>{const d=db.defects.find(x=>x.id==='d5');d.qty=55;touch(d);save()}"); settle(A, 1200)
-    ok("로그인이 만료" in A.inner_text("#alertBar"), "로그인 만료 안내 (변경은 창에 보관)")
-    ok(A.evaluate("srvUnsaved()") is True, "로그인 만료 중 보내지 못한 변경 → 창 닫기 확인 대상")
-    ctx2 = A.context.new_page()
-    ctx2.goto(URL + "/login"); ctx2.fill("#u", "kim"); ctx2.fill("#p", "Qk1m2026b"); ctx2.click("#b"); settle(ctx2, 800)
-    ctx2.close()
-    A.evaluate("srvState.expired=false;srvSync()"); settle(A, 1000)
-    B.evaluate("srvSync()"); settle(B, 700)
-    ok(B.evaluate("db.defects.find(x=>x.id==='d5').qty") == 55, "다시 로그인 → 보관된 변경 저장")
-
     # --- 10. 관리 화면 ---
     M = B.context.new_page()
     M.goto(URL + "/admin"); settle(M, 800)
-    ok("김작성" in M.inner_text("#view") and "이조회" in M.inner_text("#view"), "관리: 사용자 목록")
-    M.click("nav button:has-text('변경 이력')"); settle(M, 800)
+    ok(M.locator("nav button:has-text('사용자')").count() == 0 and M.locator("nav button:has-text('알림')").count() == 0, "관리: 사용자 · 알림 탭 없음")
     t = M.inner_text("#view")
-    ok("수정" in t and "qty" in t and "로그인" in t, "관리: 변경 이력 (수정 · 로그인)")
+    ok("수정" in t and "qty" in t and "김작성" in t, "관리: 변경 이력 (수정 · 담당자 이름)")
     ok("동시 수정" in t, "관리: 동시 수정 표시")
     M.fill("input[placeholder^='검색']", "QNCN"); M.dispatch_event("input[placeholder^='검색']", "change")
     M.click("button:has-text('조회')"); settle(M, 600)
@@ -199,28 +173,10 @@ def run(c):
     M.click("button:has-text('지금 백업')"); settle(M, 1500)
     ok("qis_" in M.inner_text("#view"), "관리: 지금 백업")
     ok(os.listdir(os.path.join(tmp, "data", "backup", "db")), "백업 파일 생성")
-    # 알림 (텔레그램) — 텔레그램 서버는 브라우저에서 흉내낼 수 없으므로 설정 · 미리 보기 · 토큰 비노출만
-    M.click("nav button:has-text('알림')"); settle(M, 600)
-    ok("봇 토큰" in M.inner_text("#view") and "받을 곳" in M.inner_text("#view"), "관리: 알림 (텔레그램) 화면")
-    M.fill("#tgTok", "123:SECRET"); M.click("#tgTok ~ button"); settle(M, 700)
-    ok("저장됨" in M.inner_text("#view") and "123:SECRET" not in M.content(), "관리: 토큰 저장 — 화면에 다시 내려오지 않음")
-    M.fill("#tgChat", "-100777"); M.click("#tgChat ~ button"); settle(M, 700)
-    M.click("button:has-text('미리 보기')"); settle(M, 700)
-    ok("아침 품질 요약" in M.inner_text("#tgPrev"), "관리: 아침 요약 미리 보기")
-    ok("123:SECRET" not in B.evaluate("JSON.stringify(db)"), "작성자 화면 데이터에 토큰 없음")
-    # 사용자 추가
-    M.click("nav button:has-text('사용자')"); settle(M, 500)
-    M.fill("#nu", "park"); M.fill("#nn", "박신규"); M.fill("#np", "Qp4rk2026"); M.click("button:has-text('추가')"); settle(M, 800)
-    ok("박신규" in M.inner_text("#view"), "관리: 사용자 추가")
-    # 작성자는 관리 화면 못 들어감
-    A2 = A.context.new_page(); A2.goto(URL + "/admin"); settle(A2, 500)
-    ok(not A2.url.endswith("/admin"), "작성자: 관리 화면 접근 불가")
-    A2.close()
-
     # --- 11. 화면 상태 ---
     A.evaluate("go('ncr')"); settle(A, 400)
     A.screenshot(path=os.path.join(os.environ.get("SHOT_DIR", tmp), "app_editor.png"))
     C.screenshot(path=os.path.join(os.environ.get("SHOT_DIR", tmp), "app_viewer.png"))
     B.evaluate("()=>{state.setTab='backup';go('data')}"); settle(B, 400)
-    ok("사내 서버" in B.inner_text("#view"), "관리자 설정 › 데이터: 서버 안내")
+    ok("사내 서버" not in B.inner_text("#view") and "데이터 폴더" in B.inner_text("#view"), "설정 › 데이터: 이 PC 의 데이터 폴더 안내")
     B.screenshot(path=os.path.join(os.environ.get("SHOT_DIR", tmp), "app_admin_data.png"))
