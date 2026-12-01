@@ -1,5 +1,6 @@
 # 데스크톱 프로그램 빌드 — 맥(QIS.app, Apple Silicon arm64) · 윈도우(QIS.exe)
-#   PR · main 변경: 두 OS에서 빌드되고 실행 점검(--selftest)을 통과하는지만 확인
+#   PR: 윈도우만 빌드 · 실행 점검(--selftest) — 맥 러너는 GitHub 용량 부족으로 15분 넘게 대기하다 취소되는 일이 잦음(2026-12-02)
+#   main 변경: 두 OS에서 빌드 · 실행 점검
 #   태그(v1.2.0 등) · 릴리스 발행 · 수동 실행(버전 입력): QIS-mac.zip · QIS-windows.zip 을 릴리스 자산으로 올림
 name: desktop
 on:
@@ -26,11 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15          # Apple Silicon (arm64) · macos-14 는 2026-11-02 퇴역
-            name: mac
-          - os: windows-latest
-            name: windows
+        # 맥은 macos-15 (Apple Silicon arm64 · macos-14 는 2026-11-02 퇴역). 잡 if 에서는 matrix 를 못 쓰므로 여기서 PR 이면 맥을 뺌
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os":"windows-latest","name":"windows"}]' || '[{"os":"macos-15","name":"mac"},{"os":"windows-latest","name":"windows"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     permissions:
