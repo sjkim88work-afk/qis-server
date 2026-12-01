@@ -50,7 +50,7 @@ class MenuActions:
 
     def _ready(self) -> bool:
         if self.c.state != "app" or not self.c.runner:
-            self._tell("먼저 처음 설정을 마치고 QIS를 시작하세요")
+            self._tell("QIS 를 시작한 뒤 쓰세요")
             return False
         return True
 
@@ -105,7 +105,7 @@ class MenuActions:
         if core.has_records(c.cfg):
             if not c.window.create_confirmation_dialog(
                     "QIS — 가져오기", f"{p.name}\n\n이미 기록이 있습니다. 지금 데이터를 이 백업으로 바꿀까요?\n"
-                    "지금 DB는 지우지 않고 데이터 폴더의 restore_before_날짜 폴더에 보관합니다. 사용자 계정은 그대로 둡니다."):
+                    "지금 DB는 지우지 않고 데이터 폴더의 restore_before_날짜 폴더에 보관합니다."):
                 return
             replace = True
 
@@ -137,9 +137,9 @@ class MenuActions:
         recs = ", ".join(f"{k} {v}" for k, v in info["records"].items()) or "없음"
         if not c.window.create_confirmation_dialog(
                 "QIS — 서버판 데이터 가져오기",
-                f"{src}\n기록: {recs} · 사용자 {info['users']}명\n\n지금 데이터를 이것으로 바꿀까요? "
+                f"{src}\n기록: {recs}\n\n지금 데이터를 이것으로 바꿀까요? "
                 "(지금 DB는 restore_before_날짜 폴더에 보관 · 원본 폴더는 바꾸지 않음)\n"
-                "먼저 기존 서버판(검은 창)을 닫아 두세요."):
+                "먼저 기존 서버판을 끈 뒤 하세요."):
             return
 
         def work():
@@ -165,7 +165,7 @@ class MenuActions:
             return
         recs = ", ".join(f"{k} {v}" for k, v in info["records"].items()) or "없음"
         if not c.window.create_confirmation_dialog(
-                "QIS — 복원", f"{p.name}\n기록: {recs} · 사용자 {info['users']}명\n\n"
+                "QIS — 복원", f"{p.name}\n기록: {recs}\n\n"
                 "지금 데이터를 이 백업으로 바꿀까요? (지금 DB는 restore_before_날짜 폴더에 보관)"):
             return
 

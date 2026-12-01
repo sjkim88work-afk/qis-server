@@ -21,14 +21,9 @@ from . import __version__
 from .auth import ensure_local_user
 from .backup import Backup
 from .config import load_config
-from .db import DBConfigError, db_ready, open_db
-from .files import Files, has_body
+from .db import DBConfigError, db_ready, open_db, opened
+from .files import Files
 from .store import Store
-
-
-def _ask(prompt, default=""):
-    v = input(f"{prompt}{f' [{default}]' if default else ''}: ").strip()
-    return v or default
 
 
 def _safe_console():
@@ -56,7 +51,6 @@ def _main(argv=None):
     p = sub.add_parser("init", help="데이터 폴더 · 설정 파일 만들기")
     p.add_argument("--name", help="담당자 이름 (변경 이력에 남음 · 기본: PC 계정 이름)")
     p.add_argument("--port", type=int)
-    p.add_argument("--company")
     sub.add_parser("serve", help="서버만 실행 (127.0.0.1)")
     p = sub.add_parser("import", help="기존 QIS 백업 가져오기")
     p.add_argument("file")
@@ -81,12 +75,9 @@ def _main(argv=None):
         first = not (cfg.data_dir / "qis.json").exists()
         if a.port:
             cfg.port = a.port
-        if a.company:
-            cfg.company = a.company
         cfg.save()
-        db = open_db(cfg)
-        u = ensure_local_user(db, a.name)
-        db.close()
+        with opened(cfg) as db:
+            u = ensure_local_user(db, a.name)
         print(f"데이터 폴더: {cfg.data_dir} · 담당자: {u['name']}" + (f" · 설정 파일: {cfg.data_dir / 'qis.json'}" if first else ""))
         print("다음: python -m qis.desktop  (또는 서버만: python -m qis serve)")
         return 0
@@ -99,7 +90,7 @@ def _main(argv=None):
             print("복원할 수 없습니다:", e)
             return 1
         print(f"백업 파일: {a.file}")
-        print("  기록:", ", ".join(f"{k} {v}" for k, v in info["records"].items()) or "없음", f"· 사용자 {info['users']}명 · 변경 순번 {info['seq']}")
+        print("  기록:", ", ".join(f"{k} {v}" for k, v in info["records"].items()) or "없음", f"· 변경 순번 {info['seq']}")
         if not a.yes and input("지금 데이터를 이 백업으로 바꿉니다 (지금 DB는 따로 보관). 계속할까요? [y/N] ").strip().lower() not in ("y", "yes", "예"):
             print("취소했습니다")
             return 1
@@ -148,25 +139,16 @@ def _main(argv=None):
     store = Store(db, cfg)
 
     if a.cmd == "import":
-        by = ensure_local_user(db)
         with open(a.file, encoding="utf-8") as f:
             data = json.load(f)
-        photos = data.pop("photos", None)
         try:
-            cnt = store.import_backup(by, data)
+            cnt = store.import_with_photos(Files(db, cfg), ensure_local_user(db), data)
         except ValueError as e:
             print("오류:", e)
             return 1
-        if isinstance(photos, list):
-            fs = Files(db, cfg)
-            ok = [p for p in photos if isinstance(p, dict) and p.get("id")]
-            for i in range(0, len(ok), 50):
-                fs.put_many(by, ok[i:i + 50])
-            cnt["photos"] = sum(1 for p in ok if has_body(p))
-            meta_only = len(ok) - cnt["photos"]
-            if meta_only:
-                print(f"  사진 정보만 있고 내용이 없는 {meta_only}건 — 관리 화면 › 백업 · 데이터 › '빠진 사진 채우기'에서 "
-                      "사진 포함 백업이나 사진·첨부 폴더로 채우세요")
+        if cnt.get("photos_meta_only"):
+            print(f"  사진 정보만 있고 내용이 없는 {cnt['photos_meta_only']}건 — 관리 화면 › 백업 · 데이터 › '빠진 사진 채우기'에서 "
+                  "사진 포함 백업이나 사진·첨부 폴더로 채우세요")
         print("가져왔습니다:", ", ".join(f"{k} {v}" for k, v in cnt.items()))
         return 0
 

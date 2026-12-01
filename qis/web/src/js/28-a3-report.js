@@ -356,7 +356,6 @@ const RO_FN = [
   'openRcvLineImport',
   'editReceipts',
   'bomClear',
-  'exportJSON',
   'exportSqlite',
   'dkAdd',
   'dkRemove',
@@ -431,10 +430,12 @@ if (RO) {
       return f.call(this, id, ...a);
     };
   });
+  // 읽기 전용에서 남기는 단추: 보기 · 출력만
+  const roKeep = (t) => /닫기|취소|출력|인쇄|PDF|CSV|보고|통보서|8D|A3|요청서/.test(t) && !/저장|등록|발행|삭제|복사|교체|반영/.test(t);
   const _om = openModal;
   window.openModal = function (t, b, btns) {
     const keep = (btns || [])
-      .filter((x) => /닫기|취소|출력|인쇄|PDF|CSV|보고|통보서|8D|A3|요청서/.test(x.label || '') && !/저장|등록|발행|삭제/.test(x.label || ''))
+      .filter((x) => roKeep(x.label || ''))
       .map((x) => (/^취소$/.test(x.label) ? { ...x, label: '닫기', fn: () => closeModal(true) } : x));
     if (!keep.some((x) => /닫기/.test(x.label))) keep.push({ label: '닫기', cls: 'p', fn: () => closeModal(true) });
     _om(t, b, keep);
@@ -447,12 +448,10 @@ if (RO) {
     $('#mfoot')
       .querySelectorAll('button')
       .forEach((b) => {
-        const t = b.textContent;
-        if (!/닫기|취소|출력|인쇄|PDF|CSV|보고|통보서|8D|A3/.test(t) || /저장|등록|발행|삭제|요청|복사|교체|반영/.test(t)) b.style.display = 'none';
+        if (!roKeep(b.textContent)) b.style.display = 'none';
       });
   };
   new MutationObserver(roFoot).observe($('#mfoot'), { childList: true });
-  document.documentElement.classList.add('ro');
   const m = SHARE ? SHARE.meta || {} : {};
   document
     .querySelector('nav')
@@ -463,8 +462,8 @@ if (RO) {
           }${m.noMaster ? ' · 기준정보 제외' : ''} <span class="muted">— 보기 · 검색 · 출력만 됩니다. 고친 내용은 저장되지 않습니다.</span></div>`,
     );
 }
-/* ---- 서버 모드: 관리 단추 · 변경 받아오기 ---- */
-if (SRV) {
+/* ---- 프로그램에서 열었을 때: 관리 단추 · 변경 받아오기 ---- */
+if (!SHARE) {
   $('#hdrBk').insertAdjacentHTML(
     'beforebegin',
     `<button class="b s noprint" id="hdrAdm" onclick="window.open('/admin','qisAdmin')" title="변경 이력 · 백업">관리</button>`,
@@ -484,7 +483,6 @@ bootReady.then(() => {
   renderAlert();
   updateSaveInfo();
 });
-const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 // 앱 아이콘 바로가기 (불량 등록 · NCR)
 bootReady.then(() => {
   const g = new URLSearchParams(location.search).get('go');
@@ -495,4 +493,3 @@ bootReady.then(() => {
     setTimeout(() => editDefect(), 50);
   } else if (TABS.some((t) => t[0] === g)) go(g);
 });
-if (isStandalone()) document.documentElement.classList.add('standalone');

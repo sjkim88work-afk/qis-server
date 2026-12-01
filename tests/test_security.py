@@ -202,23 +202,12 @@ def test_no_html_escape_inside_js_handlers():
     assert not bad, bad
 
 
-# ---------------------------------------------------------------- 요청 크기 제한 · 숫자 인자 오류 문구
+# ---------------------------------------------------------------- 숫자 인자 오류 문구
 def _admin_client(tmp_path, **cfg_kw):
     cfg = Config(**cfg_kw)
     cfg.data_dir = tmp_path / "data"
     cfg.data_dir.mkdir()
     return TestClient(create_app(cfg, start_backup=False))
-
-
-def test_request_size_limit(tmp_path):
-    H = {"X-QIS": "1"}
-    c = _admin_client(tmp_path, max_request_mb=0.001)   # 약 1KB
-    r = c.post("/api/sync", json={"since": 0, "changes": [{"pad": "x" * 2000}]}, headers=H)
-    assert r.status_code == 413 and r.json()["error"] == "too_large"
-    r = c.post("/api/admin/import", json={"defects": [], "settings": {}, "pad": "x" * 2000}, headers=H)
-    assert r.status_code == 200                                                   # 관리자 가져오기는 제한 없음
-    r = c.post("/api/sync", content=iter([b'{"since":0,"changes":[]}']), headers=H)   # chunked — 길이 없음
-    assert r.status_code == 411
 
 
 def test_bad_number_args_give_plain_message(tmp_path):

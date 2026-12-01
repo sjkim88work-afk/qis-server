@@ -89,7 +89,7 @@ def setup_server(seed_path):
     c = Ctx()
     c.tmp = tmp = tempfile.mkdtemp(prefix="qis_e2e_")
     c.env = env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT)}
-    r = run("init", "--name", "김작성", "--company", "한빛오토", env=env)
+    r = run("init", "--name", "김작성", env=env)
     ok(r.returncode == 0, "init: " + r.stdout.strip().splitlines()[-1])
     seed = json.load(open(seed_path, encoding="utf-8"))
     px = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="

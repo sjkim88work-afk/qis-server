@@ -64,7 +64,7 @@ class Files:
         return self.root / fid[:2] / f"{fid}.json"
 
     def get_many(self, ids: list[str], limit: int | None = 500) -> list[dict]:
-        """화면 요청은 한 번에 limit 개까지. 서버 내부(내보내기)는 limit=None 으로 전부."""
+        """화면 요청은 한 번에 limit 개까지. 내보내기는 limit=None 으로 전부."""
         out = []
         for i in (ids if limit is None else ids[:limit]):
             if not isinstance(i, str) or not FILE_ID_RE.match(i):
@@ -111,21 +111,22 @@ class Files:
         out.sort(key=lambda x: (x["refs"][0] if x["refs"] else "", x["id"]))
         return {"referenced": len(refs), "missing": out}
 
-    def put_many(self, user, recs: list[dict], ip=None) -> int:
+    def put_many(self, user, recs: list[dict]) -> int:
         lim = self.cfg.max_file_mb * 1048576
         n = 0
+        bodies = []
         for r in recs:
             if not isinstance(r, dict) or not isinstance(r.get("id"), str) or not FILE_ID_RE.match(r["id"]):
                 raise ValueError("첨부 형식이 올바르지 않습니다")
-            raw = json.dumps(r, ensure_ascii=False, separators=(",", ":"))
-            if len(raw.encode()) > lim:
+            body = json.dumps(r, ensure_ascii=False, separators=(",", ":"))
+            if len(body.encode()) > lim:
                 raise ValueError(f"첨부가 너무 큽니다 (최대 {self.cfg.max_file_mb:g}MB): {r.get('name') or r['id']}")
+            bodies.append(body)
         with self.db.tx() as c:
-            for r in recs:
+            for r, body in zip(recs, bodies):
                 fid = r["id"]
                 p = self.path(fid)
                 p.parent.mkdir(parents=True, exist_ok=True)
-                body = json.dumps(r, ensure_ascii=False, separators=(",", ":"))
                 old = c.execute("SELECT name,deleted FROM files WHERE id=?", (fid,)).fetchone()
                 replaced = False
                 if p.exists():
@@ -150,17 +151,17 @@ class Files:
                 label = r.get("name") or ("사진" if (r.get("kind") or "photo") != "doc" else fid)
                 if not old:
                     self.db.audit(c, user=user, action="file.add", coll="files", rec_id=fid, label=label,
-                                  detail={"size": size, "kind": r.get("kind") or "photo"}, ip=ip)
+                                  detail={"size": size, "kind": r.get("kind") or "photo"})
                 elif old["deleted"]:
                     self.db.audit(c, user=user, action="file.restore", coll="files", rec_id=fid, label=label,
-                                  detail={"size": size}, ip=ip)
+                                  detail={"size": size})
                 elif replaced:
                     self.db.audit(c, user=user, action="file.replace", coll="files", rec_id=fid, label=label,
-                                  detail={"size": size, "kept": "_versions"}, ip=ip)
+                                  detail={"size": size, "kept": "_versions"})
                 n += 1
         return n
 
-    def clear_all(self, user, ip=None) -> int:
+    def clear_all(self, user) -> int:
         """모든 첨부를 휴지통(_trash/reset_<시각>/)으로 옮기고 목록에서 '지움' 표시 — 데이터 비우기."""
         dest = self.root / "_trash" / f"reset_{_stamp()}"
         n = 0
@@ -170,10 +171,10 @@ class Files:
                     dest.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(d), str(dest / d.name))
             n = c.execute("UPDATE files SET deleted=1, deleted_at=?, deleted_by=? WHERE deleted=0", (now(), user["name"])).rowcount
-            self.db.audit(c, user=user, action="reset", coll="files", label="모든 첨부 비우기", detail={"files": n, "kept": dest.name}, ip=ip)
+            self.db.audit(c, user=user, action="reset", coll="files", label="모든 첨부 비우기", detail={"files": n, "kept": dest.name})
         return n
 
-    def delete_many(self, user, ids: list[str], ip=None) -> int:
+    def delete_many(self, user, ids: list[str]) -> int:
         n = 0
         with self.db.tx() as c:
             for fid in ids:
@@ -185,6 +186,6 @@ class Files:
                     shutil.move(str(p), str(self.root / "_trash" / f"{fid}_{_stamp()}.json"))
                 if row and not row["deleted"]:
                     c.execute("UPDATE files SET deleted=1, deleted_at=?, deleted_by=? WHERE id=?", (now(), user["name"], fid))
-                    self.db.audit(c, user=user, action="file.delete", coll="files", rec_id=fid, label=row["name"] or fid, ip=ip)
+                    self.db.audit(c, user=user, action="file.delete", coll="files", rec_id=fid, label=row["name"] or fid)
                     n += 1
         return n

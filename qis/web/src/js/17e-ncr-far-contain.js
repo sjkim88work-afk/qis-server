@@ -102,7 +102,7 @@ function farAlign(far, ids, write = true) {
 }
 // 저장된 모든 NCR 을 FAR 화면에 맞춤 (화면을 그릴 때 · 저장할 때 호출 — 바뀐 것만 고침)
 function farSyncAll() {
-  if (typeof RO !== 'undefined' && RO) return 0;
+  if (RO) return 0;
   let n = 0;
   (db.ncrs || []).forEach((x) => {
     const r = farAlign(x.far, x.defectIds);

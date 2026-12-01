@@ -1,15 +1,11 @@
 """기록 저장 · 동기화 · 변경 이력.
 
-화면(브라우저)은 기록을 한 건씩 보낸다: {coll, id, rev, base, data}
-  rev  = 화면이 마지막으로 받은 서버 버전 (새 기록이면 0)
-  base = 그 버전의 내용 (동시 수정 때 합치기용)
+화면(브라우저)은 기록을 한 건씩 보낸다: {coll, id, rev, data}
+  rev  = 화면이 마지막으로 받은 버전 (새 기록이면 0)
   data = 새 내용 (null 이면 삭제)
 
-· rev 가 서버와 같으면 그대로 저장
-· 다르면 (그 사이 다른 사람이 고침) 항목별로 합침:
-    내가 고친 항목만 내 값으로, 나머지는 서버 값 유지.
-    같은 항목을 둘 다 고쳤으면 지금 저장한 값으로 하고 '동시 수정'으로 이력에 남김
-· 모든 저장 · 삭제는 audit(변경 이력)에 '누가 · 언제 · 무엇을 · 이전 → 새 값'으로 남김
+· 혼자 쓰는 프로그램이라 합치기는 없다 — 두 창에서 같은 기록을 고치면 나중 저장이 이김 (rev 는 그대로 올라감)
+· 모든 저장 · 삭제는 audit(변경 이력)에 '언제 · 무엇을 · 이전 → 새 값'으로 남김
 """
 from __future__ import annotations
 
@@ -18,13 +14,13 @@ import re
 
 from . import rules
 from .db import DB, now
+from .files import has_body
 from .relational import Relational
 
 COLLS = ("suppliers", "parts", "defects", "ncrs", "receipts", "reviews", "cases", "actions", "issues", "qrqcs")
 DOCS = ("settings", "bom")              # coll='doc' 인 단일 문서
 ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
 SKIP_DIFF = {"updatedAt", "_dirty"}
-NO_CONFLICT = SKIP_DIFF | {"createdAt"}   # 동시 수정 판정에서 빼는 자동 항목
 
 COLL_NAME = {"suppliers": "협력사", "parts": "부품", "defects": "불량", "ncrs": "NCR", "receipts": "입고",
              "reviews": "월간 검토", "cases": "RCA", "actions": "RCA 조치", "issues": "이슈", "qrqcs": "신속대응", "doc": "설정"}
@@ -101,11 +97,12 @@ class Store:
                 "records": [{"coll": r["coll"], "id": r["id"], "rev": r["rev"], "data": json.loads(r["data"])} for r in rows]}
 
     def changes_since(self, c, since: int, limit=5000):
-        rows = c.execute("SELECT coll,id,rev,seq,data,deleted,updated_by FROM records WHERE seq>? ORDER BY seq LIMIT ?",
+        """다른 창이 놓친 변경 (너무 많으면 None → 화면이 새로 고침)."""
+        rows = c.execute("SELECT coll,id,rev,data,deleted FROM records WHERE seq>? ORDER BY seq LIMIT ?",
                          (since, limit + 1)).fetchall()
         if len(rows) > limit:
             return None
-        return [{"coll": r["coll"], "id": r["id"], "rev": r["rev"], "by": r["updated_by"],
+        return [{"coll": r["coll"], "id": r["id"], "rev": r["rev"],
                  "data": None if r["deleted"] else json.loads(r["data"])} for r in rows]
 
     # ---- 쓰기 ----
@@ -114,27 +111,17 @@ class Store:
         m = getattr(self.cfg, "rules_mode", "warn")
         return m if m in rules.MODES else "warn"
 
-    def sync(self, user, since: int, changes: list, ip=None):
+    def sync(self, user, since: int, changes: list):
         results, warns, rule_warns = [], [], []
         with self.db.tx() as c:
             pulled = self.changes_since(c, since) if since is not None else []
             for ch in changes:
                 try:
-                    results.append(self._apply(c, user, ch, ip))
+                    results.append(self._apply(c, user, ch))
                 except ValueError as e:
                     results.append(self._reject(c, ch, "invalid", str(e)))
-            # NCR · RCA 번호 중복 알림 (저장은 하고 알려줌)
-            for r in results:
-                if r.get("ok") and r["coll"] in ("ncrs", "cases") and r.get("_no"):
-                    key = "no" if r["coll"] == "ncrs" else "CaseNo"
-                    dup = c.execute(
-                        f"SELECT COUNT(*) n FROM records WHERE coll=? AND deleted=0 AND id<>? AND {self.db.json_text('data', key)}=?",
-                        (r["coll"], r["id"], r["_no"])).fetchone()["n"]
-                    if dup:
-                        warns.append(f"{COLL_NAME[r['coll']]} 번호 중복: {r['_no']} — 다른 사용자가 같은 번호를 먼저 썼습니다. 번호를 확인하세요")
             seq = self.db.seq()
         for r in results:
-            r.pop("_no", None)
             rule_warns += r.pop("_warn", [])
         warns += rule_warns[:3]
         if len(rule_warns) > 3:   # 엑셀로 한꺼번에 넣었을 때 알림이 쏟아지지 않게
@@ -149,7 +136,7 @@ class Store:
                 "rev": row["rev"] if row else 0,
                 "data": json.loads(row["data"]) if row and not row["deleted"] else None}
 
-    def _apply(self, c, user, ch, ip):
+    def _apply(self, c, user, ch):
         coll, rid = ch.get("coll"), ch.get("id")
         if not ((coll in COLLS) or (coll == "doc" and rid in DOCS)) or not isinstance(rid, str) or not ID_RE.match(rid):
             raise ValueError("알 수 없는 기록입니다")
@@ -163,13 +150,9 @@ class Store:
                 raise ValueError(f"기록이 너무 큽니다 (최대 {lim:g}MB)")
             if coll != "doc" and new.get("id") not in (None, rid):
                 raise ValueError("기록 번호가 맞지 않습니다")
-        base_rev = int(ch.get("rev") or 0)
-        base = ch.get("base") if isinstance(ch.get("base"), dict) else None
-
         row = c.execute("SELECT rev,data,deleted FROM records WHERE coll=? AND id=?", (coll, rid)).fetchone()
         cur = json.loads(row["data"]) if row and row["data"] else None
         cur_deleted = bool(row and row["deleted"])
-        merged, conflicts = False, []
 
         if new is None:  # 삭제
             if not row or cur_deleted:
@@ -179,29 +162,12 @@ class Store:
             action, result = "create", new
         elif cur_deleted:
             action, result = "restore", new
-        elif base_rev == row["rev"]:
-            result = new
-            action = "update"
         else:
-            # 그 사이 다른 사람이 고침 → 항목별 합치기
-            b = base or {}
-            result = dict(cur)
-            for k in set(b) | set(new):
-                if b.get(k) == new.get(k):
-                    continue  # 나는 안 고친 항목 → 서버 값 유지
-                if k not in NO_CONFLICT and cur.get(k) != b.get(k) and cur.get(k) != new.get(k):
-                    conflicts.append(k)
-                if k in new:
-                    result[k] = new[k]
-                else:
-                    result.pop(k, None)
-            merged = True
-            action = "update"
+            action, result = "update", new      # 화면의 rev 가 지난 것이어도 보낸 내용이 이김 (나중 저장이 이김)
 
         d = diff(cur if not cur_deleted else None, result)
         if action == "update" and not d:
-            return {"coll": coll, "id": rid, "ok": True, "rev": row["rev"],
-                    **({"data": result, "merged": True} if merged else {})}
+            return {"coll": coll, "id": rid, "ok": True, "rev": row["rev"]}
         rule_codes, rule_warns, renumbered = [], [], False
         if result is not None and coll != "doc" and self.rules_mode != "off":
             result, rule_codes, rule_warns, renumbered = self._rules(c, coll, rid, None if cur_deleted else cur, result, action)
@@ -213,7 +179,7 @@ class Store:
             c.execute("""INSERT INTO record_versions(coll,id,rev,data,saved_at,saved_by) VALUES(?,?,?,?,?,?)
                          ON CONFLICT(coll,id,rev) DO UPDATE SET data=excluded.data, saved_at=excluded.saved_at,
                          saved_by=excluded.saved_by""",
-                      (coll, rid, row["rev"], row["data"], t, user["username"]))
+                      (coll, rid, row["rev"], row["data"], t, user["name"]))
         if result is None:
             c.execute("UPDATE records SET rev=?, seq=?, deleted=1, updated_at=?, updated_by=? WHERE coll=? AND id=?",
                       (rev, seq, t, user["name"], coll, rid))
@@ -226,25 +192,15 @@ class Store:
         self.rel.apply(c, coll, rid, result if result is not None else cur, rev, result is None, t)
         detail = {"changes": d if not (coll == "doc" and rid == "bom") else
                   {"rows": [len((cur or {}).get("rows") or []), len((result or {}).get("rows") or [])]}}
-        if merged:
-            detail["merged"] = True
-        if conflicts:
-            detail["conflicts"] = sorted(conflicts)
         if rule_codes:
             detail["rules"] = rule_codes   # 규칙에 맞지 않지만 저장한 건 (rules_mode=warn) · 서버가 번호를 바꾼 건
         self.db.audit(c, user=user, action=action, coll=coll, rec_id=rid,
-                      label=label_of(coll, rid, result or cur), detail=detail, ip=ip)
+                      label=label_of(coll, rid, result or cur), detail=detail)
         out = {"coll": coll, "id": rid, "ok": True, "rev": rev}
-        if merged:
-            out.update(data=result, merged=True, conflicts=sorted(conflicts))
         if renumbered:
-            out["data"] = result           # 화면이 서버가 매긴 번호를 받아 가도록
+            out["data"] = result           # 화면이 새로 매긴 번호를 받아 가도록
         if rule_warns:
             out["_warn"] = rule_warns
-        if result and coll in ("ncrs", "cases"):
-            no = result.get("no" if coll == "ncrs" else "CaseNo")
-            if no and (not cur or cur.get("no" if coll == "ncrs" else "CaseNo") != no):
-                out["_no"] = no
         return out
 
     # ---- 업무 규칙 (qis/rules) ----
@@ -255,7 +211,7 @@ class Store:
         codes, warns, renumbered = [], [], False
         vs = rules.new_violations(coll, cur, result)
         vs += self._duplicates(c, coll, rid, cur, result)
-        # 새 문서의 번호가 이미 쓰인 번호면 (두 사람이 동시에 발행) 서버가 다음 번호를 매김 — 거부하면 입력한 내용이 사라지므로
+        # 새 문서의 번호가 이미 쓰인 번호면 다음 번호를 매김 — 거부하면 입력한 내용이 사라지므로
         if enforce and action in ("create", "restore") and coll in rules.NUMBERED and any(v.code.endswith(".no.duplicate") for v in vs):
             old = result.get("no")
             st = c.execute("SELECT data FROM records WHERE coll='doc' AND id='settings' AND deleted=0").fetchone()
@@ -266,7 +222,7 @@ class Store:
             result = {**result, "no": no}
             renumbered = True
             codes.append(f"{coll[:-1]}.no.renumbered")
-            warns.append(f"{COLL_NAME[coll]} 번호 {old} 은(는) 다른 사용자가 먼저 썼습니다 — {no} (으)로 바꿔 저장했습니다")
+            warns.append(f"{COLL_NAME[coll]} 번호 {old} 은(는) 이미 쓰인 번호입니다 — {no} (으)로 바꿔 저장했습니다")
             vs = [v for v in vs if not v.code.endswith(".no.duplicate")]
         if not vs:
             return result, codes, warns, renumbered
@@ -275,14 +231,14 @@ class Store:
         label = label_of(coll, rid, result)
         for v in vs:
             codes.append(v.code)
-            if not (coll in ("ncrs", "cases") and v.code.endswith(".no.duplicate")):   # 이 둘은 기존 '번호 중복' 알림이 따로 나감
-                warns.append(f"{COLL_NAME[coll]} {label}: {v.message} — 저장은 했습니다. 확인하세요")
+            warns.append(f"{COLL_NAME[coll]} {label}: {v.message} — 저장은 했습니다. 확인하세요")
         return result, codes, warns, renumbered
 
     # 같은 값이 둘이면 안 되는 항목: coll → (항목, 규칙 번호, 문장)
-    UNIQUE = {"ncrs": ("no", "ncr.no.duplicate", "NCR 번호 {} 은(는) 이미 사용 중입니다"),
-              "issues": ("no", "issue.no.duplicate", "이슈 번호 {} 은(는) 이미 사용 중입니다"),
-              "qrqcs": ("no", "qrqc.no.duplicate", "신속대응 번호 {} 은(는) 이미 사용 중입니다"),
+    UNIQUE = {"ncrs": ("no", "ncr.no.duplicate", "NCR 번호 중복 — {} 은(는) 이미 사용 중입니다"),
+              "cases": ("CaseNo", "case.no.duplicate", "RCA 번호 중복 — {} 은(는) 이미 사용 중입니다"),
+              "issues": ("no", "issue.no.duplicate", "이슈 번호 중복 — {} 은(는) 이미 사용 중입니다"),
+              "qrqcs": ("no", "qrqc.no.duplicate", "신속대응 번호 중복 — {} 은(는) 이미 사용 중입니다"),
               "suppliers": ("name", "supplier.name.duplicate", "같은 이름의 협력사가 이미 있습니다 ({})"),
               "parts": ("partNo", "part.partNo.duplicate", "같은 품번이 이미 있습니다 ({})")}
 
@@ -303,8 +259,8 @@ class Store:
     def has_records(self) -> bool:
         return self.db.q1("SELECT COUNT(*) n FROM records WHERE deleted=0")["n"] > 0
 
-    def clear_all(self, user, ip=None) -> dict:
-        """모든 기록을 '지움'으로 표시 (내용은 남기고, 변경 순번을 올려 열린 화면들도 비워짐). 관리자 전용 — 가져오기 전 · 시험 초기화.
+    def clear_all(self, user) -> dict:
+        """모든 기록을 '지움'으로 표시 (내용은 남기고, 변경 순번을 올려 열린 창도 비워짐) — 가져오기 전 · 시험 초기화.
         되돌리려면 백업 DB로 복원 (호출 전에 백업을 받아 둘 것)."""
         cnt = {}
         t = now()
@@ -318,13 +274,13 @@ class Store:
                           (self.db.next_seq(c), t, user["name"], r["coll"], r["id"]))
                 cnt[r["coll"]] = cnt.get(r["coll"], 0) + 1
             self.rel.rebuild(c)
-            self.db.audit(c, user=user, action="reset", label="모든 기록 비우기", detail=cnt, ip=ip)
+            self.db.audit(c, user=user, action="reset", label="모든 기록 비우기", detail=cnt)
         return cnt
 
-    def import_backup(self, user, backup: dict, ip=None) -> dict:
-        """빈 서버(지운 기록만 있는 서버 포함)에 기존 QIS 백업을 넣는다. 살아 있는 기록이 있으면 거부."""
+    def import_backup(self, user, backup: dict) -> dict:
+        """빈 DB(지운 기록만 있는 DB 포함)에 기존 QIS 백업을 넣는다. 살아 있는 기록이 있으면 거부."""
         if self.has_records():
-            raise ValueError("서버에 이미 기록이 있습니다 — 먼저 관리 화면에서 데이터를 비우거나, 바꾸기를 선택하세요")
+            raise ValueError("이미 기록이 있습니다 — 먼저 관리 화면에서 데이터를 비우거나, 바꾸기를 선택하세요")
         if not isinstance(backup, dict) or not isinstance(backup.get("defects"), list) or not isinstance(backup.get("settings"), dict):
             raise ValueError("QIS 백업 형식이 아닙니다")
         cnt = {}
@@ -352,7 +308,21 @@ class Store:
             if isinstance(backup.get("bom"), dict):
                 put("doc", "bom", backup["bom"])
             self.rel.rebuild(c)
-            self.db.audit(c, user=user, action="import", label="QIS 백업 가져오기", detail=cnt, ip=ip)
+            self.db.audit(c, user=user, action="import", label="QIS 백업 가져오기", detail=cnt)
+        return cnt
+
+    def import_with_photos(self, files, user, data: dict) -> dict:
+        """백업 JSON(사진 포함 가능)을 통째로 가져온다 — 관리 화면 · 명령 · 데스크톱 메뉴가 같이 씀.
+        photos 는 50개씩 첨부 저장소에 넣고, 사진 정보만 있는 건수(photos_meta_only)도 알려준다."""
+        photos = data.pop("photos", None)
+        cnt = self.import_backup(user, data)
+        if isinstance(photos, list):
+            ok = [p for p in photos if isinstance(p, dict) and p.get("id")]
+            for i in range(0, len(ok), 50):
+                files.put_many(user, ok[i:i + 50])
+            cnt["photos"] = sum(1 for p in ok if has_body(p))
+            if len(ok) != cnt["photos"]:
+                cnt["photos_meta_only"] = len(ok) - cnt["photos"]
         return cnt
 
     def export(self) -> dict:
@@ -365,7 +335,7 @@ class Store:
                 out[r["coll"]].append(d)
         out.setdefault("settings", {})
         out.setdefault("bom", {"updatedAt": "", "rows": []})
-        out["meta"] = {"version": 1, "saved": now(), "exportedFrom": "QIS server"}
+        out["meta"] = {"version": 1, "saved": now(), "exportedFrom": "QIS"}
         out["deleted"] = []
         return out
 

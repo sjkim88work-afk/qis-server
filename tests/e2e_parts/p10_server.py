@@ -12,7 +12,7 @@ def run(c):
     A, B, C, tmp, env, b = c.A, c.B, c.C, c.tmp, c.env, c.b
     ok(A.evaluate("db.defects.length") == 5 and A.evaluate("db.ncrs.length") == 2, "서버 데이터 불러옴 (불량 5 · NCR 2)")
     ok(A.locator("#srvUser").count() == 0 and A.locator("#hdrOut").count() == 0 and A.locator("#hdrPw").count() == 0, "사용자 · 로그아웃 · 비밀번호 단추 없음")
-    ok("서버 저장" in A.inner_text("#saveInfo") or A.inner_text("#saveInfo") == "", "저장 표시: " + A.inner_text("#saveInfo"))
+    ok("저장" in A.inner_text("#saveInfo") or A.inner_text("#saveInfo") == "", "저장 표시: " + A.inner_text("#saveInfo"))
     ok(A.locator("#nav button:has-text('설정')").count() == 1 and A.locator("#hdrAdm").count() == 1, "설정 탭 · 관리 단추가 있음 (항상 관리자)")
     B.evaluate("setS('company','한빛오토 품질','str')"); settle(B, 1000)
     A.evaluate("srvSync()"); settle(A, 700)
@@ -24,22 +24,20 @@ def run(c):
     B.evaluate("srvSync()"); settle(B, 800)
     ok(B.evaluate("db.defects.find(x=>x.id==='d1').qty") == 12, "A 수정 → B 화면에 반영")
 
-    # --- 2. 동시 수정 (다른 항목) → 둘 다 남음 ---
+    # --- 2 · 3. 두 창이 같은 기록을 고침 → 합치지 않고 나중 저장이 이김 (안내 없음) ---
     A.evaluate("()=>{clearInterval();const d=db.defects.find(x=>x.id==='d2');d.lot='LOT-A';touch(d)}")
     B.evaluate("()=>{const d=db.defects.find(x=>x.id==='d2');d.disposition='폐기';touch(d)}")
     A.evaluate("srvSync()"); settle(A, 600)
     B.evaluate("srvSync()"); settle(B, 600)
     A.evaluate("srvSync()"); settle(A, 600)
     a2, b2 = A.evaluate("db.defects.find(x=>x.id==='d2')"), B.evaluate("db.defects.find(x=>x.id==='d2')")
-    ok(a2["lot"] == "LOT-A" and a2["disposition"] == "폐기" and b2["lot"] == "LOT-A" and b2["disposition"] == "폐기",
-       "동시 수정(다른 항목): 두 사람 변경 모두 반영")
-
-    # --- 3. 같은 항목 동시 수정 → 나중 저장 + 안내 ---
+    ok(a2.get("disposition") == "폐기" and b2.get("disposition") == "폐기" and not a2.get("lot") and not b2.get("lot"),
+       "같은 기록을 두 창이 고침: 나중 저장(B)이 이기고 A 창도 그 값을 받음")
+    ok("먼저 고쳤습니다" not in B.inner_text("#toast") and "다른 사용자" not in B.inner_text("#toast"), "동시 수정 안내 없음")
     A.evaluate("()=>{const d=db.defects.find(x=>x.id==='d3');d.qty=30;touch(d)}")
     B.evaluate("()=>{const d=db.defects.find(x=>x.id==='d3');d.qty=40;touch(d)}")
     A.evaluate("srvSync()"); settle(A, 600)
     B.evaluate("srvSync()"); settle(B, 700)
-    ok("먼저 고쳤습니다" in B.inner_text("#toast"), "같은 항목 동시 수정 안내: " + B.inner_text("#toast"))
     A.evaluate("srvSync()"); settle(A, 600)
     ok(A.evaluate("db.defects.find(x=>x.id==='d3').qty") == 40, "같은 항목은 나중 저장 값으로 통일")
 
@@ -164,7 +162,6 @@ def run(c):
     ok(M.locator("nav button:has-text('사용자')").count() == 0 and M.locator("nav button:has-text('알림')").count() == 0, "관리: 사용자 · 알림 탭 없음")
     t = M.inner_text("#view")
     ok("수정" in t and "qty" in t and "김작성" in t, "관리: 변경 이력 (수정 · 담당자 이름)")
-    ok("동시 수정" in t, "관리: 동시 수정 표시")
     M.fill("input[placeholder^='검색']", "QNCN"); M.dispatch_event("input[placeholder^='검색']", "change")
     M.click("button:has-text('조회')"); settle(M, 600)
     ok("QNCN-2026-002" in M.inner_text("#view"), "관리: NCR 번호로 이력 검색")

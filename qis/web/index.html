@@ -4,12 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QIS</title>
-<!-- 설치형 앱(PWA): 웹 주소(https)로 열었을 때 ‘앱으로 설치’ · 오프라인 실행. 파일로 직접 열면 지금처럼 동작 -->
-<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#007A78">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="QIS">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -582,8 +579,8 @@ details>summary.sec:hover{color:var(--pri-d,#005F5D)}
 .roBar{background:#eef4fb;border-bottom:1px solid #c9dbef;color:#1d3b5c;padding:8px 22px;font-size:var(--fs-md)}
 /* ================= 2026-11 디자인 리뉴얼 — 회사 색(#007A78) · 좌측 사이드바 =================
    위의 관리대장 테마(20) 위에 덮어쓰는 층. 토큰(:root)과 화면 전용(@media screen) 규칙만 바꿈.
-   휴대폰 규칙(30)보다 앞에 둠 — 휴대폰 화면 · 좁은 화면의 보정은 지금처럼 맨 뒤에서 이김.
-   디자인 시스템 패치에서 고친 곳은 ‘보정’ 이라고 적음 */
+   디자인 시스템 패치에서 고친 곳은 ‘보정’ 이라고 적음.
+   `body:not(.mob)` 는 옛 휴대폰 화면의 흔적 — 항상 참, 우선순위 때문에 남겨 둠 */
 :root{--bg:#F4F6F9;--card:#fff;--ink:#1D2433;--sub:#5B6577;--line:#E3E7EE;--line2:#EEF1F5;--pri:#007A78;--pri-d:#005F5D;--pri2:#E3F3F2;--pri-ring:#B5DEDC;
   --ok:#157A4B;--okb:#E3F4EA;--warn:#9A5B00;--warnb:#FDF1DC;--bad:#B9321F;--badb:#FBE7E4;--mut:#EEF1F5;--th:#3D4659;--ctl:#D5DBE5;
   --nav:#0B4F4D;--nav-ink:#D2E8E6;--nav-sub:#9FCBC8;--nav-gh:#9FCBC8;--ctl-h:38px}   /* 보정 — --nav-gh: #7FB3AF 는 사이드바 위에서 대비 4.0:1 → #9FCBC8 (5.3:1) */
@@ -660,9 +657,7 @@ details>summary.sec:hover{color:var(--pri-d,#005F5D)}
   body:not(.mob)>header{grid-row:1}
   body:not(.mob)>.roBar{grid-row:2}
   body:not(.mob)>#alertBar{grid-row:3}
-  body:not(.mob)>#recon{grid-row:4}
   body:not(.mob)>main{grid-row:5;width:100%;box-sizing:border-box;padding:22px 28px 40px;max-width:1440px}
-  body:not(.mob)>#mswitch{grid-row:6}
   body:not(.mob) header h1::before{display:none}
   body:not(.mob) nav .gh{display:block;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;color:var(--nav-gh);padding:14px 12px 6px}
   body:not(.mob) nav button{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:42px;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--nav-ink);font-size:var(--fs-md);font-weight:500;text-align:left;white-space:normal;line-height:1.3}
@@ -907,7 +902,7 @@ body:not(.mob) .pld textarea,body:not(.mob) .pld .card input{border-radius:3px;b
 /* 진행 현황: 표의 높이 제한을 없앰 — 목록이 길 때 상자 밖으로 넘치고 아래 글과 겹치던 것 (.pl .tw 의 max-height 가 남아 있었음) */
 body:not(.mob) .pl.pg .tw,.pl.pg .tw{max-height:none!important;overflow:visible}
 .pg .pgr .tw{overflow-x:auto}
-/* 서버 없이 열었을 때의 안내 (v2.0.0 부터 서버판 전용) */
+/* QIS 프로그램 없이 파일을 직접 열었을 때의 안내 */
 body.nosrv>*:not(#nosrv){display:none!important}
 #nosrv{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:24px;background:#f4f6f9;color:#1d2433;font-family:"IBM Plex Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
 #nosrv .box{max-width:560px;padding:28px 30px;background:#fff;border:1px solid #d8dce3;border-radius:4px;line-height:1.7;font-size:14px}
@@ -946,77 +941,6 @@ button.qqc .n{font-size:var(--fs-sm);overflow:hidden;text-overflow:ellipsis;whit
 button.b.qqsb.on{font-weight:700;color:#fff}
 button.b.qqsb.on.bad{background:var(--bad);border-color:var(--bad)}button.b.qqsb.on.warn{background:var(--warn);border-color:var(--warn)}
 button.b.qqsb.on.ok{background:var(--ok);border-color:var(--ok)}button.b.qqsb.on.mut{background:var(--sub);border-color:var(--sub)}
-/* ================= 휴대폰 화면 ================= */
-#mswitch{display:none;text-align:center;padding:14px 0 22px;font-size:13px}
-#mswitch a{display:none}
-body.mob #mswitch,body.pcnarrow #mswitch{display:block}
-body.mob #mswitch .mon,body.pcnarrow #mswitch .moff{display:inline}
-body.mob header #hdrBk,body.mob header #hdrInstall,body.mob header #linkInfo,body.mob header #copyInfo{display:none}
-/* 휴대폰 머리글: 두 줄 — ① 로고(작게) · 제목 · 👤사용자  ② 저장 시각 · 버튼. 한 줄에 다 넣으면 제목이 세로로 늘어지고 사용자 이름이 한 글자씩 꺾임 */
-:is(body.mob,body.pcnarrow) header{flex-wrap:wrap;gap:4px 8px;padding:8px 12px 7px}
-:is(body.mob,body.pcnarrow) header .brandlogo{height:22px;max-width:104px;padding:2px 4px}
-:is(body.mob,body.pcnarrow) header h1{font-size:14px;line-height:1.25;flex:1 1 120px;min-width:0;word-break:keep-all}
-:is(body.mob,body.pcnarrow) header h1::before{display:none}
-:is(body.mob,body.pcnarrow) header h1 span{font-size:10px!important}
-:is(body.mob,body.pcnarrow) header .sp{flex:1 1 100%;height:0;margin:-2px 0 0}      /* 줄바꿈 */
-:is(body.mob,body.pcnarrow) header #saveInfo{order:9;flex:1 1 auto;font-size:11px;white-space:nowrap}
-:is(body.mob,body.pcnarrow) header .b.s{order:10;padding:3px 8px;font-size:12px;white-space:nowrap}
-body.mob header #hdrAdm{display:none}   /* 관리 화면은 PC 에서 */
-body.mob main{padding:10px 12px 0;max-width:640px;margin:0 auto}
-body.mob #nav{display:block;overflow:visible;position:sticky;top:0;z-index:5;padding:8px 12px;background:var(--card,#fff);border-bottom:1px solid var(--line,#ddd)}
-.mtabs{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;max-width:640px;margin:0 auto}
-.mtabs button{font:inherit;font-size:15px;font-weight:600;padding:11px 8px;border:1px solid var(--line,#ccc);border-radius:10px;background:var(--card,#fff);color:inherit}
-.mtabs button.on{background:var(--pri,#007A78);border-color:var(--pri,#007A78);color:#fff}
-.mform{display:flex;flex-direction:column;gap:12px}
-.mform label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--sub,#555);font-weight:600}
-.mform input,.mform select,.mform textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line,#ccc);border-radius:10px;background:#fff;color:#16202a;width:100%;box-sizing:border-box}
-.mform .m2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mhint{font-size:13px;margin-top:-6px;color:var(--sub,#555)}
-.mph{display:flex;gap:8px;overflow-x:auto;min-height:20px}
-.mph0{font-size:13px;padding:4px 0}
-.mpi{position:relative;flex:0 0 auto}
-.mpi img{width:92px;height:92px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ddd)}
-.mpi button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:13px;border:0;background:#333;color:#fff;font-size:16px;line-height:26px;padding:0}
-.mphb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mphb .b{text-align:center;padding:12px;font-size:15px;border-radius:10px}
-.msev{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--mut,#eef1f3)}
-.mbig{width:100%;padding:14px;font-size:17px;font-weight:700;border-radius:12px;margin-top:4px}
-.mdone{background:var(--okb,#e3f3ea);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.6}
-.msec{margin-bottom:18px}
-.msec h3{font-size:15px;margin:6px 0 8px}
-.macts{padding-left:0;list-style:none;margin:0}
-.macts li{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin-bottom:6px;font-size:14px;line-height:1.5}
-.mrow{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;font:inherit;font-size:14px;color:inherit;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;margin-bottom:6px}
-.mr2{font-size:12.5px;color:var(--sub,#555)}
-.mcard{display:none;position:fixed;inset:0;background:rgba(10,16,22,.45);z-index:50;align-items:flex-end;justify-content:center}
-.mcard.on{display:flex}
-.mcard-in{background:var(--card,#fff);width:100%;max-width:640px;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
-.mcard-in h3{font-size:16px;margin:0 0 10px}
-.mkv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin-bottom:10px}
-.mkv span{color:var(--sub,#555)}
-.mkv b{font-weight:500;word-break:break-all}
-.mcard-in .qtrack{margin:8px 0}
-/* 휴대폰 검색 목록(부품 등): 손가락으로 고르기 좋게 */
-body.mob .cbx{border-radius:10px}
-body.mob .cbx .ci{padding:11px 12px}
-body.mob .cbx .ci b{font-size:15px}
-body.mob .cbx .ci span{font-size:12.5px;margin-top:1px}
-body.mob .cbx .cf{font-size:11px;padding:6px 12px}
-/* 좁은 화면에서 'PC 화면으로 보기': 저작권 표시는 숨겨 머리글이 화면 밖으로 밀리지 않게 */
-body.pcnarrow header #copyInfo,body.pcnarrow header #linkInfo{display:none}
-/* 휴대폰 '오늘 챙길 일': 다른 카드와 왼쪽 줄 맞춤 (ul.act 들여쓰기 제거) */
-ul.act.macts{padding-left:0;list-style:none}
-/* 휴대폰 이슈 등록 긴급도: 숨긴 라디오가 화면 폭(100%)을 차지해 가로 스크롤이 생기던 것 */
-fieldset.murg label{position:relative}
-.mform fieldset.murg input{width:1px;height:1px;padding:0;border:0;left:0;top:0}
-/* 좁은 화면(휴대폰에서 PC 화면 보기 포함): 요약 칸의 숫자 · 여백을 줄여 한 화면에 더 많이 보이게 */
-@media(max-width:600px){
-  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .kpi{padding:8px 12px 9px}
-  .kpi .l{font-size:11.5px;line-height:1.3}
-  .kpi .v{font-size:19px;margin-top:1px;line-height:1.25}
-  .kpi .s{font-size:10.5px;line-height:1.35;margin-top:1px}
-}
 </style>
 </head>
 <body>
@@ -1025,16 +949,12 @@ fieldset.murg label{position:relative}
   <h1 id="appTitle">QIS</h1>
   <small id="saveInfo"></small>
   <span class="sp"></span>
-  <small id="linkInfo"></small>
   <small id="copyInfo" style="opacity:.55">© 2026 kimseonjung</small>
   <span id="hdrBk" hidden></span>
 </header>
 <nav id="nav"></nav>
 <div id="alertBar" class="recon noprint" style="display:none;background:#fde8e8;border-bottom-color:#e5a3a3;color:#7a1414"></div>
-<div id="recon" class="recon noprint" style="display:none"></div>
 <main><div class="print-only phead" id="printHead"></div><div id="view"></div></main>
-<div id="mcard" class="mcard" onclick="mobCardClose()"></div>
-<div id="mswitch" class="noprint"><a class="lk mon" onclick="mobSet('pc')">PC 화면으로 보기</a><a class="lk moff" onclick="mobSet('mobile')">휴대폰 화면</a></div>
 
 <div class="modal-bg" id="modal">
   <div class="modal">
@@ -1061,11 +981,10 @@ fieldset.murg label{position:relative}
 
 <script>
 'use strict';
-/* ---- 서버판 전용 (v2.0.0) ----
-   두 가지 방식으로만 열림:
-   · 서버판 — 서버가 화면을 보낼 때 로그인 사용자 정보 (qisServer) 를 넣어 줌 → SRV
-   · 읽기 전용 공유본 — 서버판의 설정 › 데이터 · 백업 › ‘읽기 전용 공유’ 로 만든 HTML 파일. 파일 안에 데이터 (qmsShare) 가 들어 있음 → SHARE
-   둘 다 아니면 = 서버 없이 이 파일을 직접 연 것 → 안내만 보이고 멈춤. 브라우저에 남아 있는 예전 단일 파일판 데이터는 읽지도 쓰지도 않음 */
+/* ---- 두 가지 방식으로만 열림 ----
+   · QIS 프로그램 — 화면을 보낼 때 {name, server} (qisServer) 를 넣어 줌 → SRV
+   · 읽기 전용 공유본 — 설정 › 데이터 · 백업 › ‘읽기 전용 공유’ 로 만든 HTML 파일. 파일 안에 데이터 (qmsShare) 가 들어 있음 → SHARE
+   둘 다 아니면 = 이 파일을 직접 연 것 → 안내만 보이고 멈춤 */
 const APP_SRC = (() => {
   try {
     return (
@@ -1095,18 +1014,14 @@ const SRV = (() => {
 if (!SRV && !SHARE) {
   const d = document.createElement('div');
   d.id = 'nosrv';
-  d.innerHTML = `<div class="box"><h1>QIS 는 데스크톱 프로그램으로 엽니다</h1>
-    <p>v2.0.0 부터 QIS 는 <b>서버판 (데스크톱 프로그램 QIS.app · QIS.exe)</b> 만 씁니다. 이 파일을 직접 열어서는 쓸 수 없습니다.</p>
-    <p>QIS 프로그램에서 여세요 — 데이터는 이 PC의 데이터 폴더에 저장됩니다.</p>
-    <p class="sub">예전에 이 파일로 쓰던 데이터가 있으면: 예전 버전 (v1.x) 의 파일로 열어 <b>설정 · 백업 › 백업 파일 내보내기</b> 를 한 뒤, 데스크톱 프로그램의 <b>관리 › 백업 · 데이터 › 가져오기</b> 로 넣으세요. 이 화면은 예전 데이터를 읽거나 지우지 않습니다.</p></div>`;
+  d.innerHTML = `<div class="box"><h1>QIS 프로그램에서 여세요</h1><p>이 파일을 직접 열어서는 쓸 수 없습니다 (QIS.app · QIS.exe 로 여세요).</p></div>`;
   document.body.appendChild(d);
   document.body.classList.add('nosrv');
-  throw new Error('QIS: 서버 없이 열림 — 안내만 표시하고 멈춤');
+  throw new Error('QIS: 프로그램 없이 열림 — 안내만 표시하고 멈춤');
 }
 const RO = !!SHARE; // 공유본 = 읽기 전용
 const RO_PH = new Map(SHARE && Array.isArray(SHARE.photos) ? SHARE.photos.filter((p) => p && p.id).map((p) => [p.id, p]) : []);
 /* ================= 기본 유틸 ================= */
-const KEY = 'personalQMS_v1';
 const COLLS = ['suppliers', 'parts', 'defects', 'ncrs', 'receipts', 'reviews', 'cases', 'actions', 'issues', 'qrqcs'];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1274,7 +1189,7 @@ const D8 = [
 
 function defaultDB() {
   return {
-    meta: { version: 1, created: now(), saved: null, lastBackup: null },
+    meta: { version: 1, created: now() },
     settings: {
       defectTypes: [
         '치수',
@@ -1304,8 +1219,6 @@ function defaultDB() {
       rcaT1: 20,
       rcaT0: 10,
       verifyLots: 3,
-      backupDays: 7,
-      sqliteAuto: 1,
       shareNoMaster: 1,
       farDays: 5,
       ntfDays: 30,
@@ -1319,8 +1232,6 @@ function defaultDB() {
       photoQ: 80,
       ppmJoint: 1, // 공동 귀책 불량의 PPM 수량: 1 = 협력사 분담 비율만큼 · 0 = 전량
       photoOrig: 0, // 1 = 사진을 줄이지 않고 원본 그대로 저장
-      backupKeep: 30,
-      backupPhotos: 1,
       company: '',
       dept: '',
       logo: '',
@@ -1578,7 +1489,7 @@ function cLabel(c) {
   return `${c.name}${c.role ? ` (${c.role})` : ''}`;
 }
 let loadFailed = null;
-// 데이터: 서버판은 서버에서 받음 (bootData → srvBoot). 공유본은 파일 안의 데이터
+// 데이터: 프로그램에서 받음 (bootData → srvBoot). 공유본은 파일 안의 데이터
 function load() {
   if (!SHARE) return defaultDB();
   const d = { ...SHARE.db };
@@ -1586,17 +1497,12 @@ function load() {
   return migrate(d);
 }
 let db = load();
-/* ---- 데이터 원본 저장소 ----
-   브라우저 대용량 저장소(IndexedDB, 수백 MB)에 저장. 기본 저장소(localStorage)는 사이트당 약 5MB라
-   BOM · 입고 라인이 쌓이면 가득 차므로 옮김. 처음 열 때 기존 데이터를 자동으로 옮기고 확인 후 정리.
-   IndexedDB를 쓸 수 없는 환경에서만 예전 방식(localStorage)으로 동작. */
 let dataReady = !!SHARE;
-/* ================= 사내 서버 모드 (QIS 서버에서 열었을 때) =================
-   서버가 화면을 보낼 때 qisServer 스크립트 태그에 로그인 사용자 정보를 넣어 줌 → SRV
-   · 데이터 원본은 서버 DB. 화면은 기록을 한 건씩 비교해 바뀐 것만 서버로 보냄 (rev = 서버 버전)
-   · 15초마다 · 창으로 돌아올 때 다른 사용자의 변경을 받아옴
-   · 같은 기록을 동시에 고치면 서버가 항목별로 합치고, 같은 항목이면 지금 저장한 값 + 이력에 '동시 수정'
-   · 첨부(사진 · 문서)는 서버 파일 저장소. 브라우저 저장소 · PC 폴더 · 백업 파일은 쓰지 않음 (백업은 서버가) */
+/* ================= 저장 (QIS 프로그램이 화면을 보낼 때) =================
+   프로그램이 화면을 보낼 때 qisServer 스크립트 태그에 {name, server} 를 넣어 줌 → SRV
+   · 데이터 원본은 프로그램의 DB (이 PC). 화면은 기록을 한 건씩 비교해 바뀐 것만 보냄 (rev = 저장 버전)
+   · 창으로 돌아올 때 다른 창(브라우저 탭 · 관리 화면)에서 바꾼 것을 받아옴. 같은 기록은 나중 저장이 이김
+   · 첨부(사진 · 문서)는 프로그램의 파일 저장소. 브라우저 저장소는 쓰지 않음 (백업은 프로그램 메뉴) */
 let srvSeq = 0,
   srvFirst = true,
   srvShadow = new Map(),
@@ -1607,7 +1513,7 @@ let srvSeq = 0,
   srvViewDirty = false;
 const SRV_SEP = '\u0001',
   srvKey = (c, id) => c + SRV_SEP + id;
-// 서버 내용을 화면에 넣은 뒤(형식 정리 포함)의 모습을 기준으로 삼아, 받은 내용을 되돌려 보내지 않게 함
+// 받은 내용을 화면에 넣은 뒤(형식 정리 포함)의 모습을 기준으로 삼아, 받은 내용을 되돌려 보내지 않게 함
 const srvMark = (coll, id, rev) => {
   const o = srvLocal(coll, id);
   srvShadow.set(srvKey(coll, id), { rev, json: o == null ? 'null' : JSON.stringify(o) });
@@ -1617,19 +1523,18 @@ async function srvApi(path, body) {
   try {
     r = await fetch(path, {
       method: body ? 'POST' : 'GET',
-      credentials: 'same-origin',
       cache: 'no-store',
       headers: body ? { 'Content-Type': 'application/json', 'X-QIS': '1' } : {},
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (e) {
-    throw new Error('서버에 연결할 수 없습니다');
+    throw new Error('QIS 프로그램에 연결할 수 없습니다');
   }
   let j = null;
   try {
     j = await r.json();
   } catch (e) {}
-  if (!r.ok) throw Object.assign(new Error((j && j.message) || '서버 오류 ' + r.status), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error((j && j.message) || '오류 ' + r.status), { status: r.status });
   return j;
 }
 function srvLocal(coll, id) {
@@ -1675,16 +1580,10 @@ async function srvBoot() {
   srvSeq = j.seq;
   srvState.ok = true;
   srvState.at = new Date();
-  setInterval(() => {
-    if (!document.hidden) srvSync();
-  }, 15000);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) srvSync();
-  });
-  window.addEventListener('focus', () => srvSync());
+  window.addEventListener('focus', () => srvSync()); // 다른 창에서 바꾼 것 받아오기
   if (!RO) setTimeout(srvSync, 800); // 화면 쪽 형식 정리(migrate) 결과를 한 번 반영
 }
-// 마지막으로 서버와 맞춘 내용(shadow)과 지금 화면 데이터를 비교 → 바뀐 기록만
+// 마지막으로 저장소와 맞춘 내용(shadow)과 지금 화면 데이터를 비교 → 바뀐 기록만
 function srvCollect() {
   const out = [],
     seen = new Set();
@@ -1699,7 +1598,7 @@ function srvCollect() {
     }
     const sh = srvShadow.get(k);
     if (sh && sh.json === j) return;
-    out.push({ coll, id, rev: sh ? sh.rev : 0, base: sh && id !== 'bom' ? JSON.parse(sh.json) : null, data: obj, _j: j });
+    out.push({ coll, id, rev: sh ? sh.rev : 0, data: obj, _j: j });
   };
   COLLS.forEach((c) =>
     (db[c] || []).forEach((r) => {
@@ -1712,7 +1611,7 @@ function srvCollect() {
     if (seen.has(k)) return;
     const [coll, id] = k.split(SRV_SEP);
     if (coll === 'doc') return;
-    out.push({ coll, id, rev: v.rev, base: JSON.parse(v.json), data: null, _j: null });
+    out.push({ coll, id, rev: v.rev, data: null, _j: null });
   });
   return out;
 }
@@ -1726,13 +1625,12 @@ function srvRefresh() {
     return;
   }
   srvViewDirty = false;
-  photoStr = null;
   const y = window.scrollY;
   render();
   window.scrollTo(0, y);
 }
 function srvSync() {
-  if (!SRV || !dataReady || loadFailed) return Promise.resolve();
+  if (SHARE || !dataReady || loadFailed) return Promise.resolve();
   if (srvBusy) {
     srvAgain = true;
     return srvBusy;
@@ -1753,7 +1651,6 @@ function srvSync() {
       srvTimer = setTimeout(srvSync, ch.length ? 5000 : 15000);
       return;
     }
-    const wasDown = srvState.ok === false;
     srvState.ok = true;
     srvState.err = '';
     srvState.at = new Date();
@@ -1773,11 +1670,10 @@ function srvSync() {
       if (r.ok) {
         if (c.data === null) srvShadow.delete(k);
         else if (r.data) {
+          // 규칙이 내용을 바꿨을 때(번호 다시 매김 등)만 옴 → 덮어씀
           srvSetLocal(r.coll, r.id, r.data);
           srvMark(r.coll, r.id, r.rev);
           touched = true;
-          if (r.conflicts && r.conflicts.length)
-            msg.push(`다른 사용자가 같은 항목을 먼저 고쳤습니다 (${r.conflicts.join(', ')}) — 지금 저장한 값으로 반영, 변경 이력에 남김`);
         } else srvShadow.set(k, { rev: r.rev, json: c._j });
       } else {
         if (r.data) {
@@ -1792,8 +1688,6 @@ function srvSync() {
         if (!first) msg.push(r.message || '저장하지 못한 변경이 있습니다');
       }
     });
-    let n = 0;
-    const who = new Set();
     (j.pulled || []).forEach((p) => {
       const k = srvKey(p.coll, p.id),
         sh = srvShadow.get(k);
@@ -1803,7 +1697,7 @@ function srvSync() {
       try {
         lj = loc ? JSON.stringify(loc) : null;
       } catch (e) {}
-      if (sh ? lj !== sh.json : loc != null) return; // 이 화면에서 고치는 중 → 다음 저장 때 서버가 합침
+      if (sh ? lj !== sh.json : loc != null) return; // 이 화면에서 고치는 중 → 다음 저장이 이김
       if (p.data === null) {
         srvDelLocal(p.coll, p.id);
         srvShadow.delete(k);
@@ -1811,16 +1705,12 @@ function srvSync() {
         srvSetLocal(p.coll, p.id, p.data);
         srvMark(p.coll, p.id, p.rev);
       }
-      n++;
-      if (p.by) who.add(p.by);
       touched = true;
     });
     srvSeq = j.seq;
     if (touched) srvRefresh();
     [...new Set(msg)].slice(0, 2).forEach((m, i) => setTimeout(() => toast(m), i * 3400));
     (j.warnings || []).forEach((m, i) => setTimeout(() => toast(m), (msg.length + i) * 3400));
-    if (n && !msg.length && !(j.warnings || []).length) toast(`${[...who].join(', ') || '다른 사용자'}의 변경 ${n}건을 받았습니다`);
-    if (wasDown) toast('서버에 다시 연결되었습니다');
     updateSaveInfo();
     renderAlert();
   })().finally(() => {
@@ -1882,19 +1772,9 @@ async function srvPhotoAll() {
 }
 // ---- 화면 ----
 function srvPanel() {
-  const st = srvState;
   const btn = (lbl, fn, cls = '') => `<button class="b ${cls}" onclick="${fn}">${lbl}</button>`;
   return (
-    sg(
-      '이 PC (QIS 프로그램)',
-      sv(
-        '연결',
-        '데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다 (메뉴 ‘파일 › 데이터 폴더 열기’).',
-        `<span class="${st.ok === false ? 'bg bad' : 'bg ok'}">${st.ok === false ? '연결 끊김' : '연결됨'}</span> <span class="muted">${
-          st.at ? '마지막 동기화 ' + loc(st.at.toISOString()) : ''
-        }</span>`,
-      ),
-    ) +
+    sg('이 PC (QIS 프로그램)', sv('저장 위치', '데이터는 이 PC의 데이터 폴더(qis.db · 첨부)에 저장됩니다 (메뉴 ‘파일 › 데이터 폴더 열기’).', '')) +
     sg(
       '백업 · 변경 이력',
       sv('자동 백업', '하루 한 번(새벽 2시 이후 처음 켜져 있을 때) 프로그램이 DB · 첨부를 백업 폴더에 저장합니다. 지금 백업 · 복원 · 가져오기는 메뉴 ‘파일 › 백업’에서 합니다.', '') +
@@ -1929,14 +1809,13 @@ async function bootData() {
     await srvBoot();
   } catch (e) {
     console.error(e);
-    loadFailed = '서버에서 데이터를 받지 못했습니다 — ' + e.message;
+    loadFailed = '데이터를 받지 못했습니다 — ' + e.message;
   }
   dataReady = true;
 }
-const persist = () => (SHARE ? Promise.resolve() : srvPersist());
-// 화면을 닫기 직전에 서버로 보내지 못한 내용이 있으면 확인
+// 화면을 닫기 직전에 저장하지 못한 내용이 있으면 확인
 window.addEventListener('beforeunload', (e) => {
-  if (SRV && srvUnsaved()) {
+  if (!SHARE && srvUnsaved()) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -1958,12 +1837,10 @@ function save() {
     return;
   }
   lockSev();
-  db.meta.saved = now();
-  db.meta.appVer = APP_VER;
   try {
     czSyncAll();
   } catch (e) {}
-  persist();
+  srvPersist();
   updateSaveInfo();
 }
 function renderAlert() {
@@ -1975,19 +1852,17 @@ function renderAlert() {
   }
   if (loadFailed) {
     b.style.display = 'flex';
-    b.innerHTML = `<span><b>${esc(loadFailed)}</b> 덮어쓰지 않도록 저장을 멈췄습니다. 서버가 켜져 있는지 확인한 뒤 다시 여세요.</span><span style="flex:1"></span><button class="b s p" onclick="location.reload()">다시 열기</button>`;
+    b.innerHTML = `<span><b>${esc(loadFailed)}</b> 덮어쓰지 않도록 저장을 멈췄습니다. QIS 프로그램이 켜져 있는지 확인한 뒤 다시 여세요.</span><span style="flex:1"></span><button class="b s p" onclick="location.reload()">다시 열기</button>`;
     return;
   }
-  {
-    if (srvState.ok === false) {
-      b.style.display = 'flex';
-      b.innerHTML = `<span>⚠ <b>서버에 연결할 수 없습니다</b> (${esc(srvState.err)}). ${
-        srvState.pend
-          ? `저장하지 못한 변경 ${srvState.pend}건은 이 창에 남아 있고, 연결되면 자동으로 저장합니다 — <b>창을 닫지 마세요.</b>`
-          : '연결되면 자동으로 다시 받아옵니다.'
-      }</span><span style="flex:1"></span><button class="b s p" onclick="srvSync()">다시 시도</button>`;
-      return;
-    }
+  if (srvState.ok === false) {
+    b.style.display = 'flex';
+    b.innerHTML = `<span>⚠ <b>저장하지 못했습니다 — QIS 프로그램이 켜져 있는지 확인하세요</b> (${esc(srvState.err)}). ${
+      srvState.pend
+        ? `저장하지 못한 변경 ${srvState.pend}건은 이 창에 남아 있고, 연결되면 자동으로 저장합니다 — <b>창을 닫지 마세요.</b>`
+        : '연결되면 자동으로 다시 받아옵니다.'
+    }</span><span style="flex:1"></span><button class="b s p" onclick="srvSync()">다시 시도</button>`;
+    return;
   }
   b.style.display = 'none';
 }
@@ -1997,23 +1872,19 @@ function updateSaveInfo() {
     if (e) e.textContent = '읽기 전용 사본';
     return;
   }
-  {
-    const e = $('#saveInfo'),
-      st = srvState,
-      t = st.at;
-    if (e)
-      e.textContent = loadFailed
-        ? '⚠ 서버 연결 실패'
-        : st.ok === false
-          ? '⚠ 서버 연결 끊김'
-          : (srvTimer || srvBusy) && st.pend
-            ? '서버에 저장 중…'
-            : t
-              ? `서버 저장 ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`
-              : '';
-    const l = $('#linkInfo');
-    if (l) l.textContent = '';
-  }
+  const e = $('#saveInfo'),
+    st = srvState,
+    t = st.at;
+  if (e)
+    e.textContent = loadFailed
+      ? '⚠ 연결 실패'
+      : st.ok === false
+        ? '⚠ 연결 끊김'
+        : (srvTimer || srvBusy) && st.pend
+          ? '저장 중…'
+          : t
+            ? `저장됨 ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`
+            : '';
 }
 let actTimer = null;
 // 알림 + 바로 하기 버튼 (예: 불량 저장 직후 NCR 발행)
@@ -3600,11 +3471,10 @@ window.addEventListener('resize', () => {
 });
 /* ================= 화면 라우팅 ================= */
 const NAV_GRP = { dash: '업무', sup: '분석', copq: '분석', master: '관리', data: '관리' }; // 좌측 사이드바 그룹 머리글
-/* 좌측 사이드바 모드(창 너비 1400px 이상 · 휴대폰 화면 아님)면 머리글의 관리 · 저작권을 사이드바 맨 아래로 옮기고,
-   아니면 머리글의 원래 자리로 되돌림. 휴대폰 화면을 그리기 전에도 부름(06-mobile.js) — 안 그러면 사이드바와 함께 관리 단추가 지워짐 */
+/* 좌측 사이드바 모드(창 너비 1400px 이상)면 머리글의 관리 · 저작권을 사이드바 맨 아래로 옮기고, 아니면 머리글의 원래 자리로 되돌림 */
 const NAV_MQ = window.matchMedia ? window.matchMedia('(min-width:1400px)') : null; // css/25-renewal.css 의 사이드바 조건과 같은 값
 const NAV_FT_IDS = ['hdrAdm', 'copyInfo'];
-const navSide = () => !!(NAV_MQ && NAV_MQ.matches) && !mobView();
+const navSide = () => !!(NAV_MQ && NAV_MQ.matches);
 function navFoot() {
   const nav = $('#nav'),
     hd = document.querySelector('header');
@@ -3624,7 +3494,7 @@ function navFoot() {
       if (e) ft.appendChild(e);
     });
   } else {
-    // 머리글의 원래 순서: … 저작권 · 사용자 · 비밀번호 · 관리 · 로그아웃 (hdrBk 는 자리 표시)
+    // 머리글의 원래 순서: … 저작권 · 관리 (hdrBk 는 자리 표시)
     const bk = $('#hdrBk');
     NAV_FT_IDS.forEach((i) => {
       const e = find(i);
@@ -3676,466 +3546,8 @@ function go(t) {
   render();
   window.scrollTo(0, 0);
 }
-/* ================= 휴대폰 화면 =================
-   현장에서 쓰는 두 가지만: ① 불량 등록(사진 촬영 · 품번 자동 · 심각도 표시) ② 진행 현황(오늘 챙길 일 · 진행 중 NCR · 최근 불량, 보기 전용)
-   판정 · 상태 · 기한은 PC 화면과 같은 함수를 그대로 씀 (sevOf · defStage · ncrSteps · 대시보드 '오늘 챙길 일').
-   화면 폭이 좁으면 자동으로 켜지고, 'PC 화면' / '휴대폰 화면'으로 바꿀 수 있음 (이 기기에 기억). */
-const MOB_KEY = 'qis_view',
-  mobMQ = window.matchMedia ? matchMedia('(max-width: 760px)') : null;
-let mobPref = (() => {
-  try {
-    return localStorage.getItem(MOB_KEY) || 'auto';
-  } catch (e) {
-    return 'auto';
-  }
-})();
-const mobView = () => mobPref === 'mobile' || (mobPref !== 'pc' && !!(mobMQ && mobMQ.matches));
-function mobSet(v) {
-  mobPref = v;
-  try {
-    localStorage.setItem(MOB_KEY, v);
-  } catch (e) {}
-  document.body.classList.toggle('mob', mobView());
-  render();
-  window.scrollTo(0, 0);
-}
-if (mobMQ && mobMQ.addEventListener)
-  mobMQ.addEventListener('change', () => {
-    if (mobPref === 'auto') {
-      document.body.classList.toggle('mob', mobView());
-      render();
-    }
-  });
-const mob = { tab: null, form: null, photos: [], last: null, busy: false };
-const mobNew = () => {
-  const S = db.settings;
-  return {
-    date: today(),
-    source: S.sources[0] || '',
-    partNo: '',
-    partName: '',
-    supplierId: '',
-    model: '',
-    type: S.defectTypes[0] || '',
-    qty: '',
-    desc: '',
-    owner: (typeof SRV !== 'undefined' && SRV && SRV.name) || S.owners[0] || '',
-  };
-};
-function renderMobile() {
-  document.body.classList.add('mob');
-  if (!mob.tab) mob.tab = RO ? 'prog' : 'reg';
-  if (RO && (mob.tab === 'reg' || mob.tab === 'iss')) mob.tab = 'prog';
-  $('#nav').innerHTML = `<div class="mtabs">${
-    RO
-      ? ''
-      : `<button class="${mob.tab === 'reg' ? 'on' : ''}" onclick="mobTab('reg')">＋ 불량</button><button class="${mob.tab === 'iss' ? 'on' : ''}" onclick="mobTab('iss')">＋ 이슈</button>`
-  }<button class="${mob.tab === 'prog' ? 'on' : ''}" onclick="mobTab('prog')">진행 현황</button></div>`;
-  // 등록 중인 입력은 다른 사용자 변경으로 화면이 다시 그려져도 지우지 않음
-  if (mob.tab === 'reg' && $('#mobForm')) {
-    const sel = $('#mobForm').supplierId;
-    if (sel && sel.options.length !== db.suppliers.length + 1) {
-      sel.innerHTML = supOpts(mob.form.supplierId, '선택');
-    }
-    mobSev();
-    return;
-  }
-  if (mob.tab === 'iss' && $('#mobIss')) return;
-  $('#view').innerHTML = mob.tab === 'reg' ? mobRegHTML() : mob.tab === 'iss' ? mobIssHTML() : mobProgHTML();
-  if (mob.tab === 'reg') {
-    mobPhotos();
-    mobSev();
-  }
-  if (mob.tab === 'iss') mobPhotos();
-}
-function mobTab(t) {
-  mob.tab = t;
-  $('#view').innerHTML = '';
-  render();
-  window.scrollTo(0, 0);
-}
-/* ---- ① 불량 등록 ---- */
-function mobRegHTML() {
-  const S = db.settings,
-    f = mob.form || (mob.form = mobNew());
-  const done = mob.last
-    ? (() => {
-        const d = db.defects.find((x) => x.id === mob.last);
-        if (!d) return '';
-        const v = sevOf(d),
-          st = defStage(d);
-        return `<div class="mdone"><b>등록했습니다</b> · ${esc(d.partNo || '-')} ${esc(d.type || '')} ${num(d.qty).toLocaleString()}개<br>심각도 <span class="bg ${SEV_CLS[v.grade]}">${v.grade}</span> ${v.score}점 → <b>${esc(v.resp)}</b> · <span class="bg ${st.cls}">${esc(st.label)}</span><div class="muted" style="margin-top:4px">귀책 판정 · NCR 발행은 PC 화면에서 합니다</div></div>`;
-      })()
-    : '';
-  return `${done}<form id="mobForm" class="mform" onsubmit="event.preventDefault();mobSave()" oninput="mobInput(event)" onchange="mobInput(event)">
-  <div class="mph" id="mobPh"></div>
-  <div class="mphb"><label class="b">📷 촬영<input type="file" accept="image/*" capture="environment" hidden onchange="mobAddPhotos(this)"></label><label class="b">🖼 앨범<input type="file" accept="image/*" multiple hidden onchange="mobAddPhotos(this)"></label></div>
-  <label>품번 *<input name="partNo" data-combo="parts" autocomplete="off" autocapitalize="characters" value="${esc(f.partNo)}" placeholder="품번 또는 품명 입력"></label>
-  <div class="mhint" id="mobPart">${f.partName ? `${esc(f.partName)} · ${esc(supName(f.supplierId) || '협력사 미지정')}` : ''}</div>
-  <label>협력사<select name="supplierId">${supOpts(f.supplierId, '선택')}</select></label>
-  <div class="m2"><label>불량 유형 *<select name="type">${opts(S.defectTypes, f.type)}</select></label>
-  <label>수량 *<input name="qty" type="number" inputmode="numeric" min="1" value="${esc(f.qty)}"></label></div>
-  <div class="m2"><label>발생처<select name="source">${opts(S.sources, f.source)}</select></label>
-  <label>발생일<input name="date" type="date" value="${esc(f.date)}"></label></div>
-  <label>불량 내용<textarea name="desc" rows="3" placeholder="예: 파팅라인 단차로 그리스 누유, LOT 1028 전량 의심">${esc(f.desc)}</textarea></label>
-  <div class="msev" id="mobSev"></div>
-  <button class="b p mbig" type="submit" id="mobSaveBtn">등록</button>
-  </form>`;
-}
-function mobInput(e) {
-  const el = e.target;
-  if (!el.name || !mob.form) return;
-  mob.form[el.name] = el.value;
-  if (el.name === 'partNo') {
-    const p = partByNo(el.value.trim());
-    if (p) {
-      mob.form.partName = p.name || '';
-      mob.form.model = p.model || '';
-      if (p.supplierId) {
-        mob.form.supplierId = p.supplierId;
-        const s = $('#mobForm').supplierId;
-        if (s) s.value = p.supplierId;
-      }
-    } else {
-      mob.form.partName = '';
-    }
-    const h = $('#mobPart');
-    if (h)
-      h.innerHTML = mob.form.partName
-        ? `${esc(mob.form.partName)} · ${esc(supName(mob.form.supplierId) || '협력사 미지정')}`
-        : el.value.trim()
-          ? '<span style="color:var(--warn)">기준정보에 없는 품번 — 그대로 등록할 수 있습니다</span>'
-          : '';
-  }
-  mobSev();
-}
-const mobRec = () => {
-  const f = mob.form || mobNew();
-  return {
-    id: '_mob',
-    date: f.date,
-    source: f.source,
-    partNo: f.partNo.trim(),
-    partName: f.partName,
-    supplierId: f.supplierId,
-    model: f.model,
-    type: f.type,
-    qty: num(f.qty),
-    desc: f.desc,
-    resp: /수입/.test(f.source) ? '협력사' : '미정',
-  };
-};
-function mobSev() {
-  const b = $('#mobSev');
-  if (!b || !mob.form) return;
-  if (!mob.form.qty) {
-    b.innerHTML = '<span class="muted">수량을 넣으면 심각도를 미리 보여 줍니다</span>';
-    return;
-  }
-  const v = sevOf(mobRec());
-  b.innerHTML = `예상 심각도 <span class="bg ${SEV_CLS[v.grade]}">${v.grade}</span> ${v.score}점 → ${esc(v.resp)}${
-    v.forced.length ? ` <span class="muted">(${esc(v.forced.join(', '))})</span>` : ''
-  }`;
-}
-async function mobAddPhotos(inp) {
-  const fs = [...inp.files].filter((f) => f.type.startsWith('image/'));
-  inp.value = '';
-  for (const f of fs) {
-    try {
-      const { isNew, ...r } = await attImgRec(f, '사진.jpg');
-      mob.photos.push(r);
-    } catch (e) {
-      toast(e.message);
-    }
-  }
-  mobPhotos();
-}
-function mobPhotos() {
-  const b = $('#mobPh');
-  if (!b) return;
-  b.innerHTML = mob.photos.length
-    ? mob.photos
-        .map(
-          (p, i) =>
-            `<div class="mpi"><img src="${p.thumb}" onclick="lbOpen(mob.photos,${i})" alt=""><button type="button" onclick="mob.photos.splice(${i},1);mobPhotos()" aria-label="사진 빼기">×</button></div>`,
-        )
-        .join('')
-    : '<div class="muted mph0">불량 부위 · 라벨 사진을 찍어 두세요 (선택)</div>';
-}
-async function mobSave() {
-  if (mob.busy || RO) return;
-  const f = mob.form;
-  if (!f.partNo.trim()) {
-    toast('품번을 입력하세요');
-    return;
-  }
-  if (!num(f.qty)) {
-    toast('수량을 입력하세요');
-    return;
-  }
-  if (!f.date) {
-    toast('발생일을 입력하세요');
-    return;
-  }
-  mob.busy = true;
-  const btn = $('#mobSaveBtn');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '저장 중…';
-  }
-  const r = mobRec();
-  delete r.id;
-  const d = {
-    id: uid(),
-    ...r,
-    owner: f.owner,
-    ncrId: '',
-    photos: [],
-    costs: [],
-    sev: { special: false },
-    ...(r.resp === '미정' ? { inv: { costNotice: false, verdictDate: '' } } : {}),
-  };
-  try {
-    if (mob.photos.length) {
-      await photoPut(
-        mob.photos.map((p) => ({
-          id: p.id,
-          defectId: d.id,
-          name: p.name,
-          caption: '',
-          data: p.data,
-          thumb: p.thumb,
-          createdAt: p.createdAt,
-          updatedAt: now(),
-        })),
-      );
-      d.photos = mob.photos.map((p) => p.id);
-      photoStr = null;
-    }
-  } catch (e) {
-    toast('사진 저장 실패: ' + e.message + ' — 불량은 사진 없이 등록합니다');
-  }
-  db.defects.push(d);
-  touch(d);
-  if (f.owner && !db.settings.owners.includes(f.owner)) db.settings.owners.push(f.owner);
-  save();
-  mob.last = d.id;
-  mob.photos = [];
-  const keep = { source: f.source, date: f.date };
-  mob.form = { ...mobNew(), ...keep };
-  mob.busy = false;
-  $('#view').innerHTML = '';
-  render();
-  window.scrollTo(0, 0);
-}
-/* ---- ③ 이슈 빠른 등록 (현장) — 사진 · 무엇이 · 어디서 · 긴급도 · 특별특성 · 격리. 나머지는 PC 이슈 화면에서 ---- */
-function mobIssHTML() {
-  const S = db.settings,
-    last = mob.lastIss && issById(mob.lastIss);
-  return `${
-    last
-      ? `<div class="mdone"><b>이슈를 등록했습니다</b> · ${esc(last.no)} ${esc(last.title)}<div class="muted" style="margin-top:4px">기록 · 처리 방향(불량 · FAR · NCR · RCA)은 PC의 ‘이슈’ 화면에서 이어서 합니다.</div></div>`
-      : ''
-  }
-  <form id="mobIss" class="mform" onsubmit="event.preventDefault();mobIssSave()">
-  <div class="mph" id="mobPh"></div>
-  <div class="mphb"><label class="b">📷 촬영<input type="file" accept="image/*" capture="environment" hidden onchange="mobAddPhotos(this)"></label><label class="b">🖼 앨범<input type="file" accept="image/*" multiple hidden onchange="mobAddPhotos(this)"></label></div>
-  <label>무엇이 *<input name="title" placeholder="예: 래치 스프링 미조립 의심"></label>
-  <div class="m2"><label>어디서 *<select name="source">${opts(S.sources, S.sources.find((x) => /공정/.test(x)) || S.sources[0])}</select></label>
-  <label>세부 위치<input name="loc" placeholder="예: 조립 2라인"></label></div>
-  <fieldset class="murg"><legend>긴급도 *</legend>${ISS_URG.map(
-    (u) => `<label><input type="radio" name="urg" value="${u}" ${u === '높음' ? 'checked' : ''}><span>${u}</span></label>`,
-  ).join('')}</fieldset>
-  <div class="mchk"><label><input type="checkbox" name="special"> 특별특성 (CC/SC) 관련</label><label><input type="checkbox" name="contain"> 격리 · 보류 했음</label></div>
-  <label>메모<textarea name="memo" rows="3" placeholder="수량 · 즉시 조치 · 공유한 사람"></textarea></label>
-  <button class="b p mbig" type="submit" id="mobIssBtn">이슈 등록 — 나머지는 PC에서</button>
-  </form>`;
-}
-async function mobIssSave() {
-  if (mob.busy || RO) return;
-  const f = $('#mobIss');
-  if (!f) return;
-  const title = f.title.value.trim(),
-    memo = f.memo.value.trim(),
-    urg = (f.querySelector('input[name=urg]:checked') || {}).value || '보통';
-  if (!title) {
-    toast('무엇이를 입력하세요');
-    f.title.focus();
-    return;
-  }
-  const special = f.special.checked,
-    contain = f.contain.checked;
-  if (
-    (special || urg === '긴급') &&
-    !contain &&
-    !(await askConfirm({
-      title: '격리 없이 등록할까요?',
-      msg: '긴급 · 특별특성 건입니다. 재고 · 재공을 막았는지 확인하세요.',
-      ok: '그래도 등록',
-      danger: false,
-    }))
-  )
-    return;
-  mob.busy = true;
-  const btn = $('#mobIssBtn');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '저장 중…';
-  }
-  const at = nowMin(),
-    g = genDocNo('iss', at.slice(0, 10));
-  const i = {
-    id: uid(),
-    no: g.no,
-    title,
-    source: f.source.value,
-    loc: f.loc.value.trim(),
-    at,
-    owner: (typeof SRV !== 'undefined' && SRV && SRV.name) || czMe(),
-    desc: memo,
-    partNo: '',
-    qty: '',
-    urg,
-    special,
-    contain,
-    containText: contain ? memo : '',
-    photos: [],
-    logs: [],
-    defectIds: [],
-    caseIds: [],
-    createdAt: now(),
-  };
-  issLog(i, '발견', memo || title, { at });
-  if (contain) issLog(i, '격리', memo || '격리 · 보류함', { at });
-  try {
-    if (mob.photos.length) {
-      await photoPut(
-        mob.photos.map((p) => ({
-          id: p.id,
-          defectId: i.id,
-          name: p.name,
-          caption: '',
-          data: p.data,
-          thumb: p.thumb,
-          createdAt: p.createdAt,
-          updatedAt: now(),
-        })),
-      );
-      i.photos = mob.photos.map((p) => p.id);
-      photoStr = null;
-    }
-  } catch (e) {
-    toast('사진 저장 실패: ' + e.message + ' — 이슈는 사진 없이 등록합니다');
-  }
-  db.issues.push(i);
-  touch(i);
-  save();
-  mob.lastIss = i.id;
-  mob.photos = [];
-  mob.busy = false;
-  $('#view').innerHTML = '';
-  render();
-  window.scrollTo(0, 0);
-}
-/* ---- ② 진행 현황 (보기 전용) ---- */
-let dashItems = [];
-function mobProgHTML() {
-  try {
-    renderDash();
-  } catch (e) {
-    console.error(e);
-  } // 대시보드와 같은 '오늘 챙길 일'
-  const box = document.createElement('div');
-  box.innerHTML = `<ul>${dashItems.join('')}</ul>`;
-  box.querySelectorAll('[onclick]').forEach((el) => {
-    const m = /^(editNcr|editDefect|editInv|czOpenCase)\('([^']+)'/.exec(el.getAttribute('onclick') || '');
-    if (m) el.setAttribute('onclick', `mobCard('${m[1] === 'editNcr' ? 'ncr' : m[1] === 'czOpenCase' ? 'case' : 'defect'}','${m[2]}')`);
-    else if (el.tagName === 'BUTTON') el.remove();
-    else el.removeAttribute('onclick');
-  });
-  const open = db.ncrs
-    .filter((n) => ncrStatus(n) !== '종결')
-    .map((n) => {
-      const r = ncrSteps(n),
-        cur = r.S[r.cur] || {};
-      return { n, cur, due: cur.due || '', late: !!cur.late };
-    })
-    .sort((a, b) => b.late - a.late || (a.due || '9').localeCompare(b.due || '9'));
-  const recent = db.defects
-    .filter((d) => d.date && diffDays(d.date, today()) <= 14)
-    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''))
-    .slice(0, 30);
-  const dd = (x) => {
-    if (!x) return '';
-    const k = diffDays(today(), x);
-    return k < 0
-      ? `<span class="bg bad">D+${-k}</span>`
-      : k === 0
-        ? '<span class="bg warn">오늘</span>'
-        : `<span class="bg ${k <= 3 ? 'warn' : 'mut'}">D-${k}</span>`;
-  };
-  return `<section class="msec"><h3>오늘 챙길 일 <span class="bg mut">${dashItems.length}</span></h3>${
-    dashItems.length ? `<ul class="act macts">${box.querySelector('ul').innerHTML}</ul>` : '<div class="muted">지연 · 임박 항목이 없습니다.</div>'
-  }</section>
-  <section class="msec"><h3>진행 중 NCR <span class="bg mut">${open.length}</span></h3>${
-    open.length
-      ? open
-          .map(
-            (x) =>
-              `<button class="mrow" onclick="mobCard('ncr','${x.n.id}')"><span class="mr1"><b>${esc(x.n.no)}</b> ${esc(supName(x.n.supplierId))}</span><span class="mr2">${esc(x.n.partNo || '')} ${esc(x.n.title || '')}</span><span class="mr3">${stB(ncrStatus(x.n))} ${
-                x.cur.l ? `<span class="muted">${esc(x.cur.l)}</span>` : ''
-              } ${dd(x.due)}</span></button>`,
-          )
-          .join('')
-      : '<div class="muted">진행 중인 NCR이 없습니다.</div>'
-  }</section>
-  <section class="msec"><h3>최근 2주 불량 <span class="bg mut">${recent.length}</span></h3>${
-    recent.length
-      ? recent
-          .map((d) => {
-            const st = defStage(d),
-              v = sevOf(d);
-            return `<button class="mrow" onclick="mobCard('defect','${d.id}')"><span class="mr1"><span class="bg ${SEV_CLS[v.grade]}">${v.grade}</span> <b>${esc(d.partNo || d.fgNo || '-')}</b> ${esc(d.type || '')} ${num(d.qty).toLocaleString()}개${(d.photos || []).length ? ' 📷' : ''}</span><span class="mr2">${esc(d.date)} · ${esc(
-              supName(d.supplierId) || d.source || '',
-            )}</span><span class="mr3"><span class="bg ${st.cls}">${esc(st.label)}</span></span></button>`;
-          })
-          .join('')
-      : '<div class="muted">최근 2주 동안 등록된 불량이 없습니다.</div>'
-  }</section>`;
-}
-function mobCard(kind, id) {
-  let h = '';
-  if (kind === 'ncr') {
-    const n = db.ncrs.find((x) => x.id === id);
-    if (!n) return;
-    const ds = (n.defectIds || []).map((i) => db.defects.find((d) => d.id === i)).filter(Boolean);
-    h = `<h3>${esc(n.no)} ${stB(ncrStatus(n))}</h3>
-      <div class="mkv"><span>협력사</span><b>${esc(supName(n.supplierId))}</b><span>부품</span><b>${esc(n.partNo || '')} ${esc(n.partName || '')}</b><span>제목</span><b>${esc(n.title || '-')}</b><span>요구 회신</span><b>${esc(n.reqType || '8D 보고서')}${
-        n.repeatOf ? ` · <span class="bg bad">재발</span> ${esc(n.repeatOf)}` : ''
-      }</b><span>회신 기한</span><b>${esc(n.dueDate || '-')}${
-        n.replyDate ? ` · 회신 ${esc(n.replyDate)}` : ''
-      }</b><span>검증 기한</span><b>${esc(n.verifyDue || '-')}</b><span>연결 불량</span><b>${ds.length}건</b></div>${ncrTrack(n)}`;
-  } else if (kind === 'defect') {
-    const d = db.defects.find((x) => x.id === id);
-    if (!d) return;
-    const v = sevOf(d);
-    h = `<h3><span class="bg ${SEV_CLS[v.grade]}">${v.grade}</span> ${esc(d.partNo || d.fgNo || '-')} ${esc(d.partName || d.fgName || '')}</h3>
-      <div class="mkv"><span>발생</span><b>${esc(d.date)} · ${esc(d.source || '')}</b><span>협력사</span><b>${esc(supName(d.supplierId) || '-')}</b><span>불량</span><b>${esc(d.type || '')} ${num(d.qty).toLocaleString()}개</b><span>귀책</span><b>${esc(d.resp || '-')}</b><span>진행</span><b>${stageBadges(d)}</b><span>내용</span><b>${esc(d.desc || '-')}</b></div>${
-        (d.photos || []).length ? `<button class="b" onclick="viewDefectPhotos('${d.id}')">📷 사진 ${d.photos.length}장 보기</button>` : ''
-      }`;
-  } else if (kind === 'case') {
-    const c = czById('cases', id);
-    if (!c) return;
-    h = `<h3>${esc(c.CaseNo || '')} ${esc(c.Title || '')}</h3>
-      <div class="mkv"><span>단계</span><b>${esc(c.Stage || '')}</b><span>상태</span><b>${esc(c.Status || '')}</b><span>다음 할 일</span><b>${esc(c.NextAction || '-')}</b><span>재확인</span><b>${esc(c.RecheckDate || '-')}</b></div>`;
-  }
-  const s = $('#mcard');
-  s.innerHTML = `<div class="mcard-in" onclick="event.stopPropagation()">${h}<div class="muted" style="margin-top:10px;font-size:12px">수정 · 처리는 PC 화면에서 합니다</div><button class="b mbig" onclick="mobCardClose()">닫기</button></div>`;
-  s.classList.add('on');
-}
-function mobCardClose() {
-  $('#mcard').classList.remove('on');
-}
+/* ================= 화면 그리기 · 머리글 · 로고 · 서명 ================= */
+let dashItems = []; // 대시보드 ‘오늘 챙길 일’ 항목 (14-dashboard.js 가 채움)
 function render() {
   // 예전 메뉴 이름 'inv' (FAR) 로 온 경우: 불량 관리의 보기 ‘귀책 조사 중’ 으로 맞춤
   if (state.tab === 'inv') {
@@ -4162,18 +3574,6 @@ function renderInner() {
   try {
     czSyncAll();
   } catch (e) {}
-  if (mobView()) {
-    $('#dlParts').innerHTML = db.parts
-      .map((p) => `<option value="${esc(p.partNo)}">${esc(p.name)} · ${esc(supName(p.supplierId))}</option>`)
-      .join('');
-    navFoot(); // 사이드바 아래 칸에 있던 사용자 · 로그아웃을 머리글로 되돌린 뒤에 메뉴를 바꿈
-    renderMobile();
-    renderBrand();
-    updateSaveInfo();
-    return;
-  }
-  document.body.classList.remove('mob');
-  document.body.classList.toggle('pcnarrow', mobPref === 'pc' && !!(mobMQ && mobMQ.matches));
   const navFt0 = $('#navFt'),
     navTop = $('#nav').scrollTop;
   if (navFt0) {
@@ -4281,9 +3681,8 @@ function fitCells(root) {
   };
   start();
 })();
-const APP_VER_FILE = '0.6.2'; // 화면 파일 자체의 마지막 단독(HTML판) 버전 — 더 이상 올리지 않음
-// 머리글 · 백업 메타 · SQLite 내보내기에 적는 버전: 서버(데스크톱 프로그램)가 알려 준 버전이 있으면 그것(1.3.x), 없으면(단독 파일) 화면 파일 버전
-const APP_VER = SRV && SRV.server ? String(SRV.server) : APP_VER_FILE;
+// 머리글 · 공유본 메타 · SQLite 내보내기에 적는 버전: 프로그램이 알려 준 버전, 공유본이면 만들 때 적힌 버전
+const APP_VER = SRV ? String(SRV.server) : (SHARE && SHARE.meta && SHARE.meta.ver) || '';
 function renderBrand() {
   const S = db.settings,
     tab = (TABS.find((t) => t[0] === state.tab) || [])[1] || '';
@@ -5297,7 +4696,6 @@ async function saveIssue(id, open) {
       curRemoved.forEach((x) => db.deleted.push({ id: x, at: now() }));
     }
     i.photos = curPhotos.map((p) => p.id);
-    if (put.length || curRemoved.length) photoStr = null;
   } catch (e) {
     toast('사진 저장 실패: ' + e.message);
   }
@@ -5959,7 +5357,6 @@ function qqDraftDrop() {
   const d = state.qqDraft;
   if (d && d.added.length) {
     photoDel(d.added).catch(() => {});
-    photoStr = null;
   }
   state.qqDraft = null;
 }
@@ -8609,7 +8006,7 @@ function tlPersist(msg) {
       lgCfg()
         .coll()
         .find((x) => x.id === id);
-  if (!o || (typeof RO !== 'undefined' && RO)) {
+  if (!o || RO) {
     mfDirty = true;
     return false;
   }
@@ -9884,7 +9281,6 @@ async function saveDefect(id) {
       curRemoved.forEach((i) => db.deleted.push({ id: i, at: now() }));
     }
     d.photos = curPhotos.map((p) => p.id);
-    if (put.length || curRemoved.length) photoStr = null;
   } catch (e) {
     toast('사진 저장 실패: ' + e.message);
     d.photos = curPhotos.filter((p) => !p.isNew).map((p) => p.id);
@@ -11409,8 +10805,8 @@ function dkRender(k) {
       (
         r,
         i,
-      ) => `<div class="doc"><span class="dk">${docIcon(r)}</span><div class="dn"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="muted">${r.size ? fmtBytes(r.size) + ' · ' : ''}${esc((r.createdAt || '').slice(0, 10))}${r.isNew ? ' · 저장 전' : ''}${r.pending ? ' · 다른 PC에서 아직 받지 못함' : ''}</span></div>
-    <button type="button" class="b s" onclick="dkOpen('${k}',${i})" ${r.pending ? 'disabled' : ''}>열기</button><button type="button" class="b s d" onclick="dkRemove('${k}',${i})">빼기</button></div>`,
+      ) => `<div class="doc"><span class="dk">${docIcon(r)}</span><div class="dn"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="muted">${r.size ? fmtBytes(r.size) + ' · ' : ''}${esc((r.createdAt || '').slice(0, 10))}${r.isNew ? ' · 저장 전' : ''}</span></div>
+    <button type="button" class="b s" onclick="dkOpen('${k}',${i})">열기</button><button type="button" class="b s d" onclick="dkRemove('${k}',${i})">빼기</button></div>`,
     ).join('') +
     `<label class="doc add"><input type="file" multiple accept="${RD_ACCEPT}" style="display:none" onchange="dkAdd('${k}',[...this.files]);this.value=''">${K.add}</label>`;
 }
@@ -11517,8 +10913,8 @@ function renderConc() {
         (
           r,
           i,
-        ) => `<div class="doc"><span class="dk">${docIcon(r)}</span><div class="dn"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="muted">${r.size ? fmtBytes(r.size) + ' · ' : ''}${esc((r.createdAt || '').slice(0, 10))}${r.isNew ? ' · 저장 전' : ''}${r.pending ? ' · 다른 PC에서 아직 받지 못함' : ''}</span></div>
-    <button type="button" class="b s" onclick="concOpen(${i})" ${r.pending ? 'disabled' : ''}>열기</button><button type="button" class="b s d" onclick="concRemove(${i})">빼기</button></div>`,
+        ) => `<div class="doc"><span class="dk">${docIcon(r)}</span><div class="dn"><b title="${esc(r.name)}">${esc(r.name)}</b><span class="muted">${r.size ? fmtBytes(r.size) + ' · ' : ''}${esc((r.createdAt || '').slice(0, 10))}${r.isNew ? ' · 저장 전' : ''}</span></div>
+    <button type="button" class="b s" onclick="concOpen(${i})">열기</button><button type="button" class="b s d" onclick="concRemove(${i})">빼기</button></div>`,
       )
       .join('') +
     `<label class="doc add"><input type="file" multiple style="display:none" onchange="concAdd([...this.files]);this.value=''">+ 문서 첨부</label>` +
@@ -12035,7 +11431,7 @@ function farAlign(far, ids, write = true) {
 }
 // 저장된 모든 NCR 을 FAR 화면에 맞춤 (화면을 그릴 때 · 저장할 때 호출 — 바뀐 것만 고침)
 function farSyncAll() {
-  if (typeof RO !== 'undefined' && RO) return 0;
+  if (RO) return 0;
   let n = 0;
   (db.ncrs || []).forEach((x) => {
     const r = farAlign(x.far, x.defectIds);
@@ -16322,12 +15718,15 @@ function setFx(c, v) {
   }
   if (!S.fxDate) S.fxDate = today();
   save();
+  setFlash();
+}
+// 설정 화면의 ‘✓ 저장됨’ 깜빡임
+function setFlash() {
   const e = $('#setSaved');
-  if (e) {
-    e.textContent = '저장됨';
-    e.style.opacity = 1;
-    setTimeout(() => (e.style.opacity = 0), 1600);
-  }
+  if (!e) return;
+  e.textContent = '✓ 저장됨';
+  e.style.opacity = 1;
+  setTimeout(() => (e.style.opacity = 0), 1600);
 }
 function setS(k, v, type, el) {
   const S = db.settings;
@@ -16378,36 +15777,18 @@ function setS(k, v, type, el) {
     const y = window.scrollY;
     render();
     window.scrollTo(0, y);
-    const el = $('#setSaved');
-    if (el) {
-      el.textContent = '✓ 저장됨';
-      el.style.opacity = 1;
-      setTimeout(() => {
-        if (el) el.style.opacity = 0;
-      }, 1600);
-    }
+    setFlash();
   }, 0);
   if (warn.length) toast('확인 필요: ' + warn.join(' / '));
 }
 function setImpact(t, v) {
   db.settings.impactMap = { ...(db.settings.impactMap || {}), [t]: +v };
   save();
-  const el = $('#setSaved');
-  if (el) {
-    el.textContent = '✓ 저장됨';
-    el.style.opacity = 1;
-    setTimeout(() => {
-      if (el) el.style.opacity = 0;
-    }, 1600);
-  }
+  setFlash();
 }
 function renderData() {
   const S = db.settings,
-    fsOK = !!window.showSaveFilePicker,
-    tab0 = state.setTab === 'storage' ? 'backup' : state.setTab || 'general', // 예전 ‘저장 공간’ 탭은 ‘데이터 · 백업’으로 합침
-    tab = tab0 === 'tg' ? 'general' : tab0; // 알림은 관리 화면에 있음
-  const cnt = COLLS.map((c) => db[c].length),
-    nPh = db.defects.reduce((a, d) => a + (d.photos || []).length, 0);
+    tab = state.setTab || 'general';
   const ico = (d) =>
     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const nav = SET_NAV.map(
@@ -16725,8 +16106,7 @@ async function makeShareFile() {
   toast('읽기 전용 공유 파일을 만드는 중… (사진이 많으면 시간이 걸립니다)');
   let photos = [];
   try {
-    photoStr = null; // 서버에서 지금 사진을 다시 받음
-    photos = (await photoList()).filter((p) => p && !phIsPending(p));
+    photos = (await photoAll()).filter((p) => p && !phIsPending(p));
   } catch (e) {
     toast('사진을 읽지 못해 공유 파일을 만들지 못했습니다: ' + e.message);
     return;
@@ -16737,7 +16117,7 @@ async function makeShareFile() {
       created: now(),
       by: (S.owners || [])[0] || '',
       company: S.company || '',
-      ver: typeof APP_VER !== 'undefined' ? APP_VER : '',
+      ver: APP_VER,
       photos: photos.length,
       noMaster,
     };
@@ -16748,30 +16128,19 @@ async function makeShareFile() {
     `읽기 전용 공유 파일 ${(html.length / 1048576).toFixed(1)}MB를 만들었습니다 (사진 · 첨부 ${photos.length}개 포함)${noMaster ? ' (기준정보 제외)' : ''} — 메일 · Teams · 공유 폴더로 보내세요`,
   );
 }
-// 전체 백업 내려받기 — 서버가 만든 백업 파일
-function exportJSON() {
-  location.href = '/api/admin/export?photos=1';
-}
-/* ================= 사진 (IndexedDB 저장) ================= */
-let photoStr = null;
-// 사진 · 첨부: 서버판은 서버에 있음. 공유본은 파일 안에 든 것 (RO_PH) 만 읽음
+/* ================= 사진 · 첨부 ================= */
+// 프로그램의 파일 저장소에 있음. 공유본은 파일 안에 든 것 (RO_PH) 만 읽음
 const photoGetMany = (ids) => (SHARE ? Promise.resolve((ids || []).map((i) => RO_PH.get(i)).filter(Boolean)) : srvPhotoGetMany(ids));
 const photoGet = (id) => photoGetMany([id]).then((a) => a[0]);
 const photoPut = (recs) => (SHARE ? Promise.resolve() : srvPhotoPut(recs));
 const photoDel = (ids) => (SHARE ? Promise.resolve() : srvPhotoDel(ids));
 const photoAll = () => (SHARE ? Promise.resolve([...RO_PH.values()]) : srvPhotoAll());
-async function photoList() {
-  if (photoStr == null) photoStr = await photoAll();
-  return photoStr;
-}
-/* withPhotos: true = 사진 데이터 포함 · 'meta' = 사진 정보만(사진 본체는 사진 폴더의 파일) · false = 사진 제외 */
-
 // ── 첨부 공통 부품 — 사진 · 기록 증빙 · NCR 문서 · 특채 문서 · 이슈 기록 파일이 함께 씀 ──
 // 이미지 파일 → 첨부 한 건: 설정의 최대 크기 · 품질로 줄이고 작은 그림(thumb)을 함께 만듦. 못 읽으면 오류를 던짐
 // 사진 파일 → 첨부 한 건.
 // 설정 ‘사진 저장 방식’ 이 ‘원본 그대로’ 면 파일을 바꾸지 않고 저장 (JPG · PNG · WEBP · GIF · BMP). 아니면 크기 · 품질을 줄임.
-// 원본이 서버 한도에 가까우면 (약 20MB 초과) 줄여서 저장하고 알림.
-const PHOTO_ORIG_MAX = 27e6; // data URL 글자 수 — 서버의 첨부 1개 한도 (30MB) 아래
+// 원본이 저장 한도에 가까우면 (약 20MB 초과) 줄여서 저장하고 알림.
+const PHOTO_ORIG_MAX = 27e6; // data URL 글자 수 — 첨부 1개 한도 (30MB) 아래
 async function attImgRec(f, fallbackName) {
   const S = db.settings,
     im = await readImg(f);
@@ -16812,22 +16181,17 @@ async function attDocRec(f, maxMB) {
 // 새 첨부를 저장소에 넣음 (기다리지 않음 — 실패하면 안내)
 function attStore(recs, label) {
   if (!recs.length) return;
-  photoPut(recs)
-    .then(() => {
-      photoStr = null;
-    })
-    .catch((e) => toast(`${label} 저장 실패: ` + e.message));
+  photoPut(recs).catch((e) => toast(`${label} 저장 실패: ` + e.message));
 }
-// 첨부를 저장소에서 지우고 삭제 표시를 남김 (다른 PC 에도 삭제가 전해짐)
+// 첨부를 저장소에서 지우고 삭제 표시를 남김
 function attDrop(ids) {
   if (!ids || !ids.length) return;
   photoDel(ids).catch(() => {});
   ids.forEach((i) => db.deleted.push({ id: i, at: now() }));
-  photoStr = null;
 }
 /* ================= SQLite 파일 (QIS.sqlite) =================
    지금 데이터를 SQLite DB 파일 하나로 만듦 — DB Browser for SQLite · Excel/Power BI(ODBC)에서 SQL로 조회
-   · 원본은 그대로 브라우저 저장소. 이 파일은 읽기용 사본 (백업 폴더가 있으면 자동 백업 때 같이 덮어씀)
+   · 원본은 그대로 프로그램의 DB. 이 파일은 읽기용 사본
    · 표마다 원래 항목 + 앱이 계산한 값(x_ 로 시작: 협력사명 · 심각도 등급 · 진행 상태 · 비용 합계 등)
    · SQLite 엔진(sql.js)은 앱과 같은 곳의 lib/ 에서, 없으면(파일로 연 경우) 인터넷(cdnjs)에서 처음 한 번 받음 */
 const SQLJS_VER = '1.10.3';
@@ -17151,16 +16515,8 @@ async function exportSqlite() {
     toast('SQLite 파일을 만드는 중…');
     const { bytes, n } = await buildSqlite(),
       blob = new Blob([bytes], { type: 'application/vnd.sqlite3' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'QIS.sqlite';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    const where = '내려받기한 QIS.sqlite';
-    db.meta.lastSqlite = now();
-    db.meta.lastSqliteN = n;
-    save();
-    toast(`${where} — 불량 ${n.defects} · NCR ${n.ncrs} · 부품 ${n.parts} · 입고 ${n.receipts} (${(bytes.length / 1048576).toFixed(1)}MB)`);
+    download('QIS.sqlite', blob);
+    toast(`내려받기한 QIS.sqlite — 불량 ${n.defects} · NCR ${n.ncrs} · 부품 ${n.parts} · 입고 ${n.receipts} (${(bytes.length / 1048576).toFixed(1)}MB)`);
     if (state.tab === 'data') render();
   } catch (e) {
     console.error(e);
@@ -17169,14 +16525,10 @@ async function exportSqlite() {
     sqliteBusy = false;
   }
 }
-/* ---- 사진 · 첨부 폴더 (이 PC에서 지정한 폴더) ----
-   이 PC의 IndexedDB는 화면 표시용 사본이고, 사진 본체는 폴더의 파일로 옮겨 QMS_data.json에는 사진 정보만 남긴다.
-   다른 PC에서 아직 받지 못한 사진은 고정된 회색 자리표시 이미지(PH_IMG)로 두었다가 파일이 도착하면 바꾼다. */
+// 내용이 없는 사진(옛 백업에서 정보만 들어온 것)의 회색 자리표시 이미지
 const PH_IMG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAAANElEQVR42u3OQQkAAAgEsOvf0I9Pc1hDYbAAS/WcEiEhISEhISEhISEhISEhISEhIaFPoQXCU6TAPfWPWAAAAABJRU5ErkJggg==';
 const phIsPending = (p) => !p || p.data === PH_IMG || (isDocRec(p) ? !isFileURL(p.data) : !isImgURL(p.data));
-/* 사진 파일 이름: <NCR번호>_<YYYYMMDD>_<연번>.jpg  (NCR 발행 전: 미발행_<품번>_…, 날짜 = 사진 첨부일)
-   NCR이 발행되거나 번호가 바뀌면 다음 동기화 때 새 이름으로 바꾼다 */
 const fileToURL = (f) =>
   new Promise((res, rej) => {
     const fr = new FileReader();
@@ -17249,17 +16601,13 @@ async function removePhoto(i) {
   mfDirty = true;
   renderPhotoBox();
 }
-function readImg(file) {
+async function readImg(file) {
+  const src = await fileToURL(file);
   return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const im = new Image();
-      im.onload = () => res(im);
-      im.onerror = () => rej(new Error(`'${file.name}'을(를) 열 수 없습니다 (HEIC 등은 JPG로 변환 후 첨부)`));
-      im.src = fr.result;
-    };
-    fr.onerror = () => rej(fr.error);
-    fr.readAsDataURL(file);
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error(`'${file.name}'을(를) 열 수 없습니다 (HEIC 등은 JPG로 변환 후 첨부)`));
+    im.src = src;
   });
 }
 function shrink(im, max, q) {
@@ -17463,41 +16811,17 @@ function cbOpen(inp) {
       .join('') ||
     `<div class="ci" style="cursor:default;color:var(--sub)">${all.length ? '일치하는 부품이 없습니다 — 입력한 번호로 그대로 저장됩니다' : '등록된 부품이 없습니다 (기준정보에서 등록)'}</div>`;
   $('#cbxF').textContent = all.length
-    ? `${all.length}개 중 ${L.length}개${L.length > 300 ? ' (300개까지 표시 — 더 입력해서 좁히세요)' : ''}${cbMob() ? ' · 눌러서 선택' : ' · ↑↓ 이동 · Enter 선택 · Esc 닫기'}`
+    ? `${all.length}개 중 ${L.length}개${L.length > 300 ? ' (300개까지 표시 — 더 입력해서 좁히세요)' : ''} · ↑↓ 이동 · Enter 선택 · Esc 닫기`
     : '';
-  if (cbMob() && inp !== cbo._last) {
-    cbo._last = inp;
-    setTimeout(() => {
-      if (cbo.inp === inp) {
-        inp.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        setTimeout(cbPos, 350);
-      }
-    }, 50);
-  }
   cbPos();
   $('#cbx').classList.add('on');
   const a = $('#cbxL .ci.ac');
   if (a) a.scrollIntoView({ block: 'nearest' });
 }
-const cbMob = () => document.body.classList.contains('mob');
 function cbPos() {
   if (!cbo.inp) return;
   const r = cbo.inp.getBoundingClientRect(),
-    b = $('#cbx'),
-    vv = window.visualViewport,
-    vh = vv ? vv.height : window.innerHeight;
-  if (cbMob()) {
-    // 휴대폰: 입력칸 바로 아래, 화면 자판 위까지만 (visualViewport = 자판을 뺀 보이는 영역)
-    const top = r.bottom + 2,
-      room = vh + (vv ? vv.offsetTop : 0) - top - 8;
-    b.style.left = r.left + 'px';
-    b.style.width = r.width + 'px';
-    b.style.bottom = '';
-    b.style.top = top + 'px';
-    $('#cbxL').style.maxHeight = Math.max(150, Math.min(360, room - 30)) + 'px';
-    return;
-  }
-  $('#cbxL').style.maxHeight = '';
+    b = $('#cbx');
   const below = window.innerHeight - r.bottom;
   b.style.left = r.left + 'px';
   b.style.width = Math.max(r.width, 320) + 'px';
@@ -17512,7 +16836,6 @@ function cbPos() {
 function cbClose() {
   $('#cbx').classList.remove('on');
   cbo.inp = null;
-  cbo._last = null;
 }
 function cbPick(i) {
   const x = cbo.items[i],
@@ -17522,9 +16845,8 @@ function cbPick(i) {
   cbClose();
   inp.dispatchEvent(new Event('input', { bubbles: true }));
   inp.dispatchEvent(new Event('change', { bubbles: true }));
-  if (cbMob()) inp.blur();
-  else inp.focus();
-} // 휴대폰은 고르면 자판을 닫음 (다시 focus 하면 목록이 또 열림)
+  inp.focus();
+}
 $('#cbx').addEventListener('mousedown', (e) => {
   e.preventDefault();
   const c = e.target.closest('.ci[data-i]');
@@ -17730,7 +17052,6 @@ async function doUndo() {
   try {
     if (s.ph.length) {
       await photoPut(s.ph);
-      photoStr = null;
     }
   } catch (e) {
     toast('사진 복원 실패: ' + e.message);
@@ -19197,7 +18518,7 @@ function czStartCard() {
   return `<div class="card start"><h2>RCA · 사내 8D</h2>
     <p class="sub" style="margin:0">사내 문제의 원인분석(RCA)과 공정 개선 · 내부 8D를 관리합니다. 공 · 다음 행동 · 재확인일과 IATF 단계 게이트로 끝까지 추적합니다.<br>
     <b>불량 관리</b>의 진행 보기에서 ‘RCA 요청’을 누르면 불량 정보·심각도가 그대로 채워집니다.</p>
-    <div class="btns"><button class="btn pri" data-act="newCase">RCA 바로 등록</button><button class="btn" onclick="go('defect')">불량 관리로 가기</button><button class="btn" onclick="state.setTab='backup';go('data')">QMS 백업 가져오기</button></div></div>`;
+    <div class="btns"><button class="btn pri" data-act="newCase">RCA 바로 등록</button><button class="btn" onclick="go('defect')">불량 관리로 가기</button><button class="btn" onclick="state.setTab='backup';go('data')">백업 가져오기</button></div></div>`;
 }
 function czViewCases() {
   const f = czUi.filt,
@@ -21290,7 +20611,6 @@ const RO_FN = [
   'openRcvLineImport',
   'editReceipts',
   'bomClear',
-  'exportJSON',
   'exportSqlite',
   'dkAdd',
   'dkRemove',
@@ -21365,10 +20685,12 @@ if (RO) {
       return f.call(this, id, ...a);
     };
   });
+  // 읽기 전용에서 남기는 단추: 보기 · 출력만
+  const roKeep = (t) => /닫기|취소|출력|인쇄|PDF|CSV|보고|통보서|8D|A3|요청서/.test(t) && !/저장|등록|발행|삭제|복사|교체|반영/.test(t);
   const _om = openModal;
   window.openModal = function (t, b, btns) {
     const keep = (btns || [])
-      .filter((x) => /닫기|취소|출력|인쇄|PDF|CSV|보고|통보서|8D|A3|요청서/.test(x.label || '') && !/저장|등록|발행|삭제/.test(x.label || ''))
+      .filter((x) => roKeep(x.label || ''))
       .map((x) => (/^취소$/.test(x.label) ? { ...x, label: '닫기', fn: () => closeModal(true) } : x));
     if (!keep.some((x) => /닫기/.test(x.label))) keep.push({ label: '닫기', cls: 'p', fn: () => closeModal(true) });
     _om(t, b, keep);
@@ -21381,12 +20703,10 @@ if (RO) {
     $('#mfoot')
       .querySelectorAll('button')
       .forEach((b) => {
-        const t = b.textContent;
-        if (!/닫기|취소|출력|인쇄|PDF|CSV|보고|통보서|8D|A3/.test(t) || /저장|등록|발행|삭제|요청|복사|교체|반영/.test(t)) b.style.display = 'none';
+        if (!roKeep(b.textContent)) b.style.display = 'none';
       });
   };
   new MutationObserver(roFoot).observe($('#mfoot'), { childList: true });
-  document.documentElement.classList.add('ro');
   const m = SHARE ? SHARE.meta || {} : {};
   document
     .querySelector('nav')
@@ -21397,8 +20717,8 @@ if (RO) {
           }${m.noMaster ? ' · 기준정보 제외' : ''} <span class="muted">— 보기 · 검색 · 출력만 됩니다. 고친 내용은 저장되지 않습니다.</span></div>`,
     );
 }
-/* ---- 서버 모드: 관리 단추 · 변경 받아오기 ---- */
-if (SRV) {
+/* ---- 프로그램에서 열었을 때: 관리 단추 · 변경 받아오기 ---- */
+if (!SHARE) {
   $('#hdrBk').insertAdjacentHTML(
     'beforebegin',
     `<button class="b s noprint" id="hdrAdm" onclick="window.open('/admin','qisAdmin')" title="변경 이력 · 백업">관리</button>`,
@@ -21418,7 +20738,6 @@ bootReady.then(() => {
   renderAlert();
   updateSaveInfo();
 });
-const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 // 앱 아이콘 바로가기 (불량 등록 · NCR)
 bootReady.then(() => {
   const g = new URLSearchParams(location.search).get('go');
@@ -21429,7 +20748,6 @@ bootReady.then(() => {
     setTimeout(() => editDefect(), 50);
   } else if (TABS.some((t) => t[0] === g)) go(g);
 });
-if (isStandalone()) document.documentElement.classList.add('standalone');
 /* ================= 엑셀(.xlsx) 파일 만들기 =================
    외부 라이브러리 없이 xlsx(= zip 안의 SpreadsheetML)를 직접 만든다. 압축 없이(STORE) 담으므로 어떤 브라우저에서나 됨.
    · 글자는 inlineStr 로 넣어 품번 '0001' · 긴 숫자 코드가 숫자로 바뀌지 않음 (CSV 의 고질 문제)

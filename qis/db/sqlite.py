@@ -1,6 +1,6 @@
 """SQLite 구현 (파일 하나: data/qis.db) — 기본 DB.
 
-· 연결 하나를 잠금으로 보호해 씀 — 품질팀 수십 명 규모에 충분
+· 연결 하나를 잠금으로 보호해 씀 — 혼자 쓰는 프로그램(요청 처리 스레드 · 백업 스레드가 같이 씀)에 충분
 · WAL 모드: 읽기와 쓰기가 서로 막지 않음, 갑작스런 종료에도 안전
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ import threading
 from contextlib import contextmanager
 from pathlib import Path
 
-from .base import Database
+from .base import Database, check_ident
 from .schema2 import SCHEMA_2
 from .schema3 import SCHEMA_3
 
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS records (
   coll TEXT NOT NULL, id TEXT NOT NULL,
   rev INTEGER NOT NULL DEFAULT 1,        -- 고칠 때마다 +1 (동시 수정 확인용)
-  seq INTEGER NOT NULL,                  -- 서버 전체 변경 순번 (다른 사용자 변경 받아오기)
+  seq INTEGER NOT NULL,                  -- 전체 변경 순번 (다른 창이 변경 받아오기)
   data TEXT,                             -- JSON, 삭제되면 마지막 내용 유지
   deleted INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT, updated_by TEXT,
@@ -123,12 +123,9 @@ class SqliteDB(Database):
             self.conn.execute(sql, args)
 
     def json_text(self, col: str, key: str) -> str:
-        _check_ident(col)
-        _check_ident(key)
+        check_ident(col)
+        check_ident(key)
         return f"json_extract({col},'$.{key}')"
-
-    def insert_id(self, c, sql: str, args=()) -> int:
-        return c.execute(sql, args).lastrowid
 
     def backup_to(self, dest: Path) -> None:
         """SQLite 온라인 백업 — 쓰는 중에도 일관된 사본."""
@@ -149,7 +146,7 @@ class SqliteDB(Database):
         with self.lock:
             self.conn.close()
 
-    # ---- 복원 (서버를 멈춘 상태에서 python -m qis restore) ----
+    # ---- 복원 (QIS 를 끈 상태에서 python -m qis restore) ----
     @staticmethod
     def inspect_file(path: Path) -> dict:
         """백업 파일을 읽기 전용으로 열어 무결성 · 스키마 · 건수를 확인 (파일을 바꾸지 않음)."""
@@ -196,18 +193,6 @@ class SqliteDB(Database):
             out.close()
             con.close()
 
-    def copy_users_from(self, old_path: Path) -> int:
-        """보관한 이전 DB의 사용자 계정을 이 (빈) DB로 옮김 — 데스크톱 '백업으로 바꾸기' 때."""
-        cols = "id,username,name,role,pw_hash,active,must_change,created_at,last_login,fail_count,locked_until"
-        with self.lock:
-            self.conn.execute("ATTACH DATABASE ? AS old", (str(old_path),))
-            try:
-                with self.tx() as c:
-                    n = c.execute(f"INSERT INTO users({cols}) SELECT {cols} FROM old.users").rowcount
-            finally:
-                self.conn.execute("DETACH DATABASE old")
-        return n
-
     @staticmethod
     def replace_file(src: Path, dest: Path, keep_dir: Path) -> list[str]:
         """dest(+ -wal · -shm)를 keep_dir 로 옮긴 뒤 src 를 dest 로 복사.
@@ -231,9 +216,3 @@ class SqliteDB(Database):
     def _run_script(self, sql: str) -> None:
         with self.lock:
             self.conn.executescript(sql)
-
-
-def _check_ident(s: str) -> None:
-    """SQL 식에 그대로 넣는 이름은 영문 · 숫자 · _ 만 허용."""
-    if not s.replace("_", "").isalnum() or not s.isascii():
-        raise ValueError(f"허용되지 않는 이름: {s!r}")

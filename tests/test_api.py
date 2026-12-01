@@ -34,12 +34,12 @@ def test_pages_open_without_login(env):
     app, _ = env
     c = TestClient(app)
     r = c.get("/", follow_redirects=False)
-    assert r.status_code == 200 and 'id="qisServer"' in r.text and '"role": "admin"' in r.text
+    assert r.status_code == 200 and 'id="qisServer"' in r.text and '"server":' in r.text
     assert app.state.user["name"] in r.text and app.state.user["username"] == "local"
     assert "fonts.googleapis" not in r.text
     assert "Content-Security-Policy" in r.headers
     assert c.get("/admin", follow_redirects=False).status_code == 200
-    assert c.get("/api/boot").json()["user"]["role"] == "admin"
+    assert "records" in c.get("/api/boot").json()
     assert c.post("/api/sync", json={"since": 0, "changes": []}).status_code == 403   # X-QIS 헤더 없음 → 차단
     assert c.get("/login").status_code == 404 and c.get("/account").status_code == 404
 
@@ -65,18 +65,18 @@ def test_sync_merge_audit(env):
     assert r["results"][0]["ok"] and r["results"][0]["rev"] == 1
     assert [x["id"] for x in b.get("/api/boot").json()["records"]] == ["d1"]
 
-    # 두 창이 같은 rev 1 에서 서로 다른 항목을 고침 → 둘 다 반영
-    r = sync(a, [{"coll": "defects", "id": "d1", "rev": 1, "base": d, "data": {**d, "qty": 5}}]).json()
+    # 두 창이 같은 rev 1 에서 각각 고침 → 나중 저장이 이김 (합치기 없음 · 응답에 merged/conflicts 없음)
+    r = sync(a, [{"coll": "defects", "id": "d1", "rev": 1, "data": {**d, "qty": 5}}]).json()
     assert r["results"][0]["rev"] == 2
-    r = sync(b, [{"coll": "defects", "id": "d1", "rev": 1, "base": d, "data": {**d, "desc": "찍힘 2곳"}}]).json()
+    r = sync(b, [{"coll": "defects", "id": "d1", "rev": 1, "data": {**d, "desc": "찍힘 2곳"}}]).json()
     res = r["results"][0]
-    assert res["ok"] and res["merged"] and res["data"]["qty"] == 5 and res["data"]["desc"] == "찍힘 2곳"
-    assert res["conflicts"] == []
-    # 같은 항목 동시 수정 → 지금 저장한 값, conflicts 표시
-    b3 = {**d, "qty": 5, "desc": "찍힘 2곳"}
-    sync(a, [{"coll": "defects", "id": "d1", "rev": 3, "base": b3, "data": {**b3, "qty": 6}}])
-    r = sync(b, [{"coll": "defects", "id": "d1", "rev": 3, "base": b3, "data": {**b3, "qty": 7}}]).json()
-    assert r["results"][0]["conflicts"] == ["qty"] and r["results"][0]["data"]["qty"] == 7
+    assert res["ok"] and res["rev"] == 3 and "merged" not in res and "conflicts" not in res and "data" not in res
+    cur = [x for x in b.get("/api/boot").json()["records"] if x["id"] == "d1"][0]["data"]
+    assert cur["qty"] == 3 and cur["desc"] == "찍힘 2곳"          # 나중에 보낸 내용 그대로
+    b3 = {**d, "desc": "찍힘 2곳"}
+    sync(a, [{"coll": "defects", "id": "d1", "rev": 3, "data": {**b3, "qty": 6}}])
+    r = sync(b, [{"coll": "defects", "id": "d1", "rev": 3, "data": {**b3, "qty": 7}}]).json()
+    assert r["results"][0]["ok"] and r["results"][0]["rev"] == 5
 
     # 받아오기: since 이후 변경
     r = sync(b, [], since=0).json()
@@ -97,7 +97,7 @@ def test_sync_merge_audit(env):
     acts = [i["action"] for i in items]
     assert acts.count("update") == 4 and "create" in acts
     up = [i for i in items if i["action"] == "update"][0]
-    assert up["detail"]["changes"]["qty"] == [6, 7] and up["detail"]["conflicts"] == ["qty"] and up["name"] == app.state.user["name"]
+    assert up["detail"]["changes"]["qty"] == [6, 7] and "conflicts" not in up["detail"] and up["name"] == app.state.user["name"]
     assert a.get("/api/history?coll=defects&id=d1").status_code == 200
     assert a.get("/api/history?coll=users&id=1").status_code == 200
     # 이전 버전 보관
@@ -209,12 +209,14 @@ def test_qrqc_collection(env):
     r = sync(ed, [{"coll": "qrqcs", "id": "q1", "rev": 0, "data": q}]).json()["results"][0]
     assert r["ok"] and r["rev"] == 1
     assert [x["coll"] for x in ad.get("/api/boot").json()["records"]] == ["qrqcs"]
-    # 두 창이 같은 버전에서 서로 다른 항목을 고침 → 둘 다 남음
+    # 두 창이 같은 버전에서 각각 고침 → 나중 저장이 이김
     a = {**q, "action": "봉쇄: 전수 선별"}
     b = {**q, "crit": {**crit, "cont": {"s": "G", "done": "2026-11-18", "checker": "김작성", "note": "격리", "photos": ["ph_q1"]}}}
-    assert sync(ad, [{"coll": "qrqcs", "id": "q1", "rev": 1, "base": q, "data": a}]).json()["results"][0]["rev"] == 2
-    res = sync(ed, [{"coll": "qrqcs", "id": "q1", "rev": 1, "base": q, "data": b}]).json()["results"][0]
-    assert res["ok"] and res["merged"] and res["data"]["action"] == "봉쇄: 전수 선별" and res["data"]["crit"]["cont"]["s"] == "G"
+    assert sync(ad, [{"coll": "qrqcs", "id": "q1", "rev": 1, "data": a}]).json()["results"][0]["rev"] == 2
+    res = sync(ed, [{"coll": "qrqcs", "id": "q1", "rev": 1, "data": b}]).json()["results"][0]
+    assert res["ok"] and res["rev"] == 3
+    res["data"] = [x for x in ed.get("/api/boot").json()["records"] if x["id"] == "q1"][0]["data"]
+    assert res["data"]["action"] == "" and res["data"]["crit"]["cont"]["s"] == "G"
     # 변경 이력: 이름 · 표시 이름
     items = ad.get("/api/admin/audit?coll=qrqcs&id=q1").json()["items"]
     assert items[0]["collName"] == "신속대응" and "QRQC-26-11-01" in items[0]["label"] and "프론트 도어래치" in items[0]["label"]

@@ -59,7 +59,7 @@ def take(out_path):
     res, errs = {}, []
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "QIS_DATA_DIR": os.path.join(tmp, "data"), "QIS_PORT": str(PORT)}
-        for a in (["init", "--name", "관리자", "--company", "한빛오토"], ["import", "tests/sample_backup.json"]):
+        for a in (["init", "--name", "관리자",], ["import", "tests/sample_backup.json"]):
             r = subprocess.run([sys.executable, "-m", "qis", *a], cwd=ROOT, env=env, capture_output=True, text=True)
             if r.returncode:
                 print(r.stdout, r.stderr)
@@ -131,17 +131,10 @@ def take(out_path):
                 shot("receipts", "()=>{go('sup');editReceipts()}", 450); pg.evaluate(close)
                 for fn in ("openImport", "openBomImport", "openRcvImport", "showUsage"):
                     shot(f"win:{fn}", f"()=>{fn}()", 450); pg.evaluate(close)
-                # 휴대폰 화면
-                pg.evaluate("()=>go('dash')")
+                # 좁은 창 (휴대폰 화면은 v5.1 에서 없앰 — PC 화면이 좁아질 뿐)
                 pg.set_viewport_size({"width": 390, "height": 800}); pg.wait_for_timeout(600)
-                shot("mob:home")
-                n = pg.evaluate("document.querySelectorAll('.mtabs button').length")
-                for k in range(n):
-                    shot(f"mob:tab{k}", f"()=>document.querySelectorAll('.mtabs button')[{k}].click()", 450)
-                shot("mob:pc", "()=>mobSet('pc')", 500)
-                for t in ("defect", "ncr", "issue"):
-                    shot(f"mobpc:{t}", f"()=>go('{t}')", 400)
-                pg.evaluate("()=>mobSet('auto')")
+                for t in ("dash", "defect", "ncr", "issue"):
+                    shot(f"narrow:{t}", f"()=>go('{t}')", 400)
                 pg.set_viewport_size({"width": 1400, "height": 900}); pg.wait_for_timeout(500)
                 # 보고서 — 만든 HTML 을 새 창에 그려서 배치를 적음
                 reps = pg.evaluate("""async()=>{const got={},d=db.defects[0],d1=db.defects[1]||d,n=db.ncrs[0],c=(db.cases||[])[0];

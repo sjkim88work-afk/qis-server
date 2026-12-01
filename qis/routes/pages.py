@@ -56,8 +56,7 @@ def mount(app: FastAPI) -> None:
 
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
-        u = request.app.state.user
-        info = {"user": u["username"], "name": u["name"], "role": "admin", "server": __version__}
+        info = {"name": request.app.state.user["name"], "server": __version__}
         tag = '<script id="qisServer" type="application/json">' + \
               json.dumps(info, ensure_ascii=False).replace("</", "<\\/") + "</script>"
         if desktop and in_window(request):   # 데스크톱 창 보조 (새 창 · 보고서 창 · 파일 저장) — 화면 파일은 그대로
@@ -80,10 +79,6 @@ def mount(app: FastAPI) -> None:
     @app.get("/admin", response_class=HTMLResponse)
     def admin_page(request: Request):
         return static_page("admin.html", request)
-
-    @app.get("/manifest.webmanifest")
-    def manifest():
-        return FileResponse(WEB / "manifest.webmanifest", media_type="application/manifest+json")
 
     @app.get("/lib/{name}")
     def lib(name: str):

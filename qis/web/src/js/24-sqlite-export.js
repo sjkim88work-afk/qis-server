@@ -1,6 +1,6 @@
 /* ================= SQLite 파일 (QIS.sqlite) =================
    지금 데이터를 SQLite DB 파일 하나로 만듦 — DB Browser for SQLite · Excel/Power BI(ODBC)에서 SQL로 조회
-   · 원본은 그대로 브라우저 저장소. 이 파일은 읽기용 사본 (백업 폴더가 있으면 자동 백업 때 같이 덮어씀)
+   · 원본은 그대로 프로그램의 DB. 이 파일은 읽기용 사본
    · 표마다 원래 항목 + 앱이 계산한 값(x_ 로 시작: 협력사명 · 심각도 등급 · 진행 상태 · 비용 합계 등)
    · SQLite 엔진(sql.js)은 앱과 같은 곳의 lib/ 에서, 없으면(파일로 연 경우) 인터넷(cdnjs)에서 처음 한 번 받음 */
 const SQLJS_VER = '1.10.3';
@@ -324,16 +324,8 @@ async function exportSqlite() {
     toast('SQLite 파일을 만드는 중…');
     const { bytes, n } = await buildSqlite(),
       blob = new Blob([bytes], { type: 'application/vnd.sqlite3' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'QIS.sqlite';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    const where = '내려받기한 QIS.sqlite';
-    db.meta.lastSqlite = now();
-    db.meta.lastSqliteN = n;
-    save();
-    toast(`${where} — 불량 ${n.defects} · NCR ${n.ncrs} · 부품 ${n.parts} · 입고 ${n.receipts} (${(bytes.length / 1048576).toFixed(1)}MB)`);
+    download('QIS.sqlite', blob);
+    toast(`내려받기한 QIS.sqlite — 불량 ${n.defects} · NCR ${n.ncrs} · 부품 ${n.parts} · 입고 ${n.receipts} (${(bytes.length / 1048576).toFixed(1)}MB)`);
     if (state.tab === 'data') render();
   } catch (e) {
     console.error(e);
@@ -342,14 +334,10 @@ async function exportSqlite() {
     sqliteBusy = false;
   }
 }
-/* ---- 사진 · 첨부 폴더 (이 PC에서 지정한 폴더) ----
-   이 PC의 IndexedDB는 화면 표시용 사본이고, 사진 본체는 폴더의 파일로 옮겨 QMS_data.json에는 사진 정보만 남긴다.
-   다른 PC에서 아직 받지 못한 사진은 고정된 회색 자리표시 이미지(PH_IMG)로 두었다가 파일이 도착하면 바꾼다. */
+// 내용이 없는 사진(옛 백업에서 정보만 들어온 것)의 회색 자리표시 이미지
 const PH_IMG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAAANElEQVR42u3OQQkAAAgEsOvf0I9Pc1hDYbAAS/WcEiEhISEhISEhISEhISEhISEhIaFPoQXCU6TAPfWPWAAAAABJRU5ErkJggg==';
 const phIsPending = (p) => !p || p.data === PH_IMG || (isDocRec(p) ? !isFileURL(p.data) : !isImgURL(p.data));
-/* 사진 파일 이름: <NCR번호>_<YYYYMMDD>_<연번>.jpg  (NCR 발행 전: 미발행_<품번>_…, 날짜 = 사진 첨부일)
-   NCR이 발행되거나 번호가 바뀌면 다음 동기화 때 새 이름으로 바꾼다 */
 const fileToURL = (f) =>
   new Promise((res, rej) => {
     const fr = new FileReader();
@@ -422,17 +410,13 @@ async function removePhoto(i) {
   mfDirty = true;
   renderPhotoBox();
 }
-function readImg(file) {
+async function readImg(file) {
+  const src = await fileToURL(file);
   return new Promise((res, rej) => {
-    const fr = new FileReader();
-    fr.onload = () => {
-      const im = new Image();
-      im.onload = () => res(im);
-      im.onerror = () => rej(new Error(`'${file.name}'을(를) 열 수 없습니다 (HEIC 등은 JPG로 변환 후 첨부)`));
-      im.src = fr.result;
-    };
-    fr.onerror = () => rej(fr.error);
-    fr.readAsDataURL(file);
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error(`'${file.name}'을(를) 열 수 없습니다 (HEIC 등은 JPG로 변환 후 첨부)`));
+    im.src = src;
   });
 }
 function shrink(im, max, q) {

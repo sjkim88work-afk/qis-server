@@ -245,7 +245,7 @@ function tlPersist(msg) {
       lgCfg()
         .coll()
         .find((x) => x.id === id);
-  if (!o || (typeof RO !== 'undefined' && RO)) {
+  if (!o || RO) {
     mfDirty = true;
     return false;
   }

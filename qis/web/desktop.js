@@ -1,13 +1,11 @@
-/* QIS 데스크톱 프로그램 창 보조 — 서버가 데스크톱 모드로 화면을 보낼 때만 붙임 (index.html 은 그대로).
-   · 관리 화면 → 저장 후 같은 창에서 이동, 다시 로그인 → 프로그램 새 창
+/* QIS 데스크톱 프로그램 창 보조 — 프로그램이 화면을 보낼 때만 붙임 (index.html 은 그대로).
+   · 관리 화면 → 저장 후 같은 창에서 이동
    · 보고서 · 인쇄 미리보기(window.open('') 후 document.write) → 프로그램 새 창으로
-   · 첨부 열기(새 탭) → 이 PC의 기본 프로그램으로, 파일 내려받기 → 저장 위치를 묻는 창으로
-   · 백업 내려받기 → 프로그램의 저장 창, 설정 › 데이터 · 백업 문구를 프로그램에 맞춤 */
+   · 첨부 열기(새 탭) → 이 PC의 기본 프로그램으로, 파일 내려받기 → 저장 위치를 묻는 창으로 */
 (function(){
   'use strict';
-  var info={};try{info=JSON.parse(document.getElementById('qisServer').textContent)||{}}catch(e){}
   function api(){return window.pywebview&&window.pywebview.api}
-  function withApi(fn){var a=api();if(a&&a.open_page)return fn(a);
+  function withApi(fn){var a=api();if(a&&a.save_file)return fn(a);
     window.addEventListener('pywebviewready',function(){fn(api())},{once:true})}
   function say(m){if(typeof window.toast==='function')window.toast(m);else alert(m)}
 
@@ -52,11 +50,4 @@
   // 화면에 붙이지 않은 링크의 .click() (예: SQL 내보내기)도 같은 방식으로
   var aClick=HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click=function(){if(!this.isConnected&&handleAnchor(this))return;return aClick.call(this)};
-
-  // ---- 서버가 맡는 기능 → 프로그램 메뉴 ----
-  document.addEventListener('DOMContentLoaded',function(){
-    if(typeof window.exportJSON==='function')window.exportJSON=function(){
-      withApi(function(a){a.export_backup().then(function(r){if(r)say(r)})});
-    };
-  });
 })();

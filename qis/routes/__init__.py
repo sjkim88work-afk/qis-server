@@ -1,6 +1,6 @@
-"""서버 라우트 — 역할별 모듈.
+"""라우트 — 역할별 모듈.
 
-  deps     공통: 로컬 사용자(current) · 데스크톱 창 표시 쿠키 · 요청 IP
+  deps     공통: 데스크톱 창 표시 쿠키
   pages    화면: / · /admin · 정적 파일 · /healthz · 데스크톱 창 입장
   data     /api/boot · sync · files/* · history
   admin    /api/admin/audit · versions · backup · export · import · reset · photos/missing

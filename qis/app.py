@@ -1,4 +1,4 @@
-"""QIS 서버 — 웹 화면 + API.
+"""QIS 웹 화면 + API (데스크톱 프로그램 안의 내장 서버 · 개발용 python -m qis serve).
 
 화면: / (QIS 본 화면) · /admin (변경 이력 · 백업)
 API : /api/... (변경 요청은 X-QIS 헤더 필요 — 다른 사이트에서의 위조 요청 차단)
@@ -55,20 +55,13 @@ def create_app(cfg: Config | None = None, *, start_backup=True, desktop: dict | 
         def _stop():
             backup.stop()
 
-    # ---- 공통: 보안 헤더 · 위조 요청 차단 ----
+    # ---- 공통: 보안 헤더 · 위조 요청 차단 (로그인이 없으므로 X-QIS 헤더가 다른 사이트의 교차 요청을 막는 유일한 장치) ----
     @app.middleware("http")
     async def guard(request: Request, call_next):
         path = request.url.path
         if path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
             if request.headers.get("x-qis") != "1":
                 return JSONResponse({"error": "csrf", "message": "잘못된 요청입니다"}, status_code=403)
-            # 요청 크기 제한 — 본문을 다 읽기 전에 거절 (메모리 고갈 방지). 길이 없는 요청(chunked)은 받지 않음
-            cl = request.headers.get("content-length")
-            if cl is None and request.headers.get("transfer-encoding"):
-                return JSONResponse({"error": "length_required", "message": "요청 크기를 알 수 없습니다"}, status_code=411)
-            lim = None if path == "/api/admin/import" else cfg.max_request_mb * 1048576   # 관리자 가져오기는 백업 전체
-            if cl and lim and int(cl) > lim:
-                return JSONResponse({"error": "too_large", "message": "요청이 너무 큽니다 — 나누어 저장하세요"}, status_code=413)
         resp = await call_next(request)
         h = resp.headers
         h["Content-Security-Policy"] = CSP_DESKTOP if desktop and in_window(request) else CSP
@@ -76,7 +69,7 @@ def create_app(cfg: Config | None = None, *, start_backup=True, desktop: dict | 
         h["X-Frame-Options"] = "DENY"
         h["Referrer-Policy"] = "same-origin"
         h["Permissions-Policy"] = "geolocation=(), microphone=(), camera=(self)"
-        if request.url.path.startswith("/api/") or request.url.path in ("/", "/admin", "/account"):
+        if path.startswith("/api/") or path in ("/", "/admin"):
             h["Cache-Control"] = "no-store"
         return resp
 

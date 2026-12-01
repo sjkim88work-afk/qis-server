@@ -6,31 +6,33 @@
 <title>QIS 관리</title>
 <link rel="icon" type="image/png" href="/icons/favicon-32.png">
 <style>
-:root{--bg:#f4f6f9;--card:#fff;--ink:#1d2433;--sub:#667085;--line:#e3e7ee;--pri:#007A78;--pri2:#e8f0fc;--ok:#1a8f5a;--okb:#e6f5ee;--warn:#b7791f;--warnb:#fdf3e1;--bad:#c0392b;--badb:#fbeaea}
+:root{--bg:#F4F6F9;--card:#fff;--ink:#1D2433;--sub:#5B6577;--line:#E3E7EE;--pri:#007A78;--pri2:#E3F3F2;--ok:#157A4B;--okb:#E3F4EA;--warn:#9A5B00;--warnb:#FDF1DC;--bad:#B9321F;--badb:#FBE7E4}
 *{box-sizing:border-box}
-body{margin:0;font-family:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo',sans-serif;background:var(--bg);color:var(--ink);font-size:13px}
-header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#0B4F4D;color:#fff}
+body{margin:0;font-family:"IBM Plex Sans KR","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--ink);font-size:13.5px}
+header{display:flex;align-items:center;gap:12px;padding:14px 28px;background:#0B4F4D;color:#fff}
 header h1{margin:0;font-size:17px}
 header .sp{flex:1}
-header a{color:#cfe0ff;font-size:12.5px;text-decoration:none}
+header a{color:#D2E8E6;font-size:12.5px;text-decoration:none}
 nav{display:flex;gap:2px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line)}
 nav button{border:0;background:none;padding:11px 14px;font:inherit;font-size:13.5px;color:var(--sub);cursor:pointer;border-bottom:2px solid transparent}
 nav button.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
-main{padding:18px;max-width:1280px;margin:0 auto}
-.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+main{padding:22px 28px;max-width:1280px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:3px;padding:18px 20px;margin-bottom:14px}
 .card h2{margin:0 0 4px;font-size:15px}
 .help{color:var(--sub);font-size:12.5px;margin:0 0 12px;line-height:1.55}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--sub);font-weight:600;background:#fafbfc;position:sticky;top:0}
+th{font-size:12px;color:#3D4659;font-weight:600;background:#F8FAFC;position:sticky;top:0}
+td{padding:10px 8px}
 td.nw,th.nw{white-space:nowrap}
-.b{border:1px solid #d5dbe5;background:#fff;border-radius:6px;padding:6px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.b{border:1px solid #D5DBE5;background:#fff;border-radius:3px;padding:8px 14px;font:inherit;font-size:13.5px;cursor:pointer}
 .b.p{background:var(--pri);border-color:var(--pri);color:#fff}
 .b.d{color:var(--bad);border-color:#e5b4ad}
 .b:disabled{opacity:.5;cursor:default}
-input,select{border:1px solid #d5dbe5;border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px}
+td .b{white-space:nowrap}
+input,select,textarea{border:1px solid #D5DBE5;border-radius:3px;padding:8px 10px;font:inherit;font-size:13.5px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.bg{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11.5px;background:#eef1f5;color:var(--sub)}
+.bg{display:inline-block;padding:1px 7px;border-radius:3px;font-size:11.5px;font-weight:600;white-space:nowrap;background:#eef1f5;color:var(--sub)}
 .bg.ok{background:var(--okb);color:var(--ok)}.bg.warn{background:var(--warnb);color:var(--warn)}.bg.bad{background:var(--badb);color:var(--bad)}.bg.inf{background:var(--pri2);color:var(--pri)}
 .muted{color:var(--sub)}
 .chg{font-size:12px;line-height:1.6}
@@ -43,22 +45,7 @@ input,select{border:1px solid #d5dbe5;border-radius:6px;padding:6px 8px;font:inh
 .kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:13px}
 .kv div:nth-child(odd){color:var(--sub)}
 .scroll{max-height:calc(100vh - 290px);overflow:auto}
-/* 2026-11 디자인 리뉴얼 */
-:root{--bg:#F4F6F9;--ink:#1D2433;--sub:#5B6577;--line:#E3E7EE;--pri:#007A78;--pri2:#E3F3F2;--ok:#157A4B;--okb:#E3F4EA;--warn:#9A5B00;--warnb:#FDF1DC;--bad:#B9321F;--badb:#FBE7E4}
-body{font-family:"IBM Plex Sans KR","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;font-size:13.5px}
-header{background:#0B4F4D;padding:14px 28px}header a{color:#D2E8E6}
-nav button.on{color:var(--pri);border-bottom-color:var(--pri)}
-main{padding:22px 28px}
-.card{border-radius:12px;padding:18px 20px}
-.b{border-radius:8px;padding:8px 14px;font-size:13.5px;border-color:#D5DBE5}.b.p{background:var(--pri);border-color:var(--pri)}
-input,select{border-radius:8px;padding:8px 10px;font-size:13.5px;border-color:#D5DBE5}
-th{background:#F8FAFC;color:#3D4659;font-size:12px}
-td{padding:10px 8px}
-.bg{border-radius:11px;font-weight:600}
-/* 현장 도구 모양 (2026-11): 각진 모서리 · 배지는 한 줄 */
-.card{border-radius:3px}.b{border-radius:3px}input,select,textarea{border-radius:3px}.bg{border-radius:3px;white-space:nowrap}
-td .b{white-space:nowrap}
-/* 좁은 화면 (휴대폰): 옆으로 넘치지 않게 — 탭은 한 줄에서 옆으로 밀기, 표는 카드 안에서 옆으로 밀기, 입력 칸은 화면 폭까지만 */
+/* 좁은 창: 옆으로 넘치지 않게 — 탭은 한 줄에서 옆으로 밀기, 표는 카드 안에서 옆으로 밀기, 입력 칸은 화면 폭까지만 */
 @media(max-width:760px){
   header{padding:10px 12px;flex-wrap:wrap;gap:4px 12px}
   nav{padding:0 6px;overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -92,11 +79,11 @@ const jsq=s=>esc(JSON.stringify(String(s??'')));
 function exportDl(photos){
   const a=window.pywebview&&window.pywebview.api;
   if(a&&a.export_backup){toast('백업 파일을 만드는 중…');a.export_backup(!!photos).then(r=>{if(r)toast(r)}).catch(e=>toast('저장하지 못했습니다: '+(e&&e.message||e)));return}
-  const l=document.createElement('a');l.href='/api/admin/export'+(photos?'?photos=1':'');l.download='QIS_server_export.json';document.body.appendChild(l);l.click();l.remove();
+  const l=document.createElement('a');l.href='/api/admin/export'+(photos?'?photos=1':'');l.download='QIS_백업.json';document.body.appendChild(l);l.click();l.remove();
 }
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),3200)};
 async function api(path,opt={}){
-  const r=await fetch(path,{credentials:'same-origin',...opt,headers:{...(opt.body?{'Content-Type':'application/json'}:{}),'X-QIS':'1',...(opt.headers||{})}});
+  const r=await fetch(path,{...opt,headers:{...(opt.body?{'Content-Type':'application/json'}:{}),'X-QIS':'1',...(opt.headers||{})}});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw Object.assign(new Error(j.message||('오류 '+r.status)),{code:j.error,status:r.status});
   return j;
@@ -108,11 +95,11 @@ const ACT={create:'등록',update:'수정',delete:'삭제',restore:'복원','fil
   'user.create':'사용자 추가','user.update':'사용자 변경','user.reset_password':'비밀번호 초기화','user.change_password':'비밀번호 변경',backup:'백업',export:'내보내기',import:'가져오기',telegram:'텔레그램 요약 전송','telegram.update':'알림 설정 변경'};
 const COLL={defects:'불량',ncrs:'NCR',suppliers:'협력사',parts:'부품',receipts:'입고',reviews:'월간 검토',issues:'이슈',qrqcs:'신속대응',cases:'RCA',actions:'RCA 조치',doc:'설정·BOM',files:'첨부',users:'사용자',photos:'사진·첨부',photos_meta_only:'사진 정보만(내용 없음)'};
 let tab=location.hash.slice(1)||'audit';
-const A={items:[],more:false,f:{coll:'',user:'',action:'',q:'',from:'',to:'',id:''}};
+const A={items:[],more:false,f:{coll:'',action:'',q:'',from:'',to:'',id:''}};
 
 function nav(){$('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')}
 function go(t){tab=t;history.replaceState(null,'','#'+t);nav();render()}
-// 그리는 동안 (서버 응답을 기다리는 동안) 다른 묶음을 고르면, 늦게 온 앞의 결과가 화면을 덮어쓰지 않게 순번으로 가림
+// 그리는 동안 (응답을 기다리는 동안) 다른 묶음을 고르면, 늦게 온 앞의 결과가 화면을 덮어쓰지 않게 순번으로 가림
 let renderSeq=0;
 async function render(){
   const v=$('#view'),t=tab,my=++renderSeq;
@@ -132,9 +119,8 @@ function changes(it){
     if(it.action==='create'||it.action==='restore')return `<span class="muted">${ks.length}개 항목</span>`;
     if(it.action==='delete')return `<span class="muted">삭제 전 내용은 이전 버전에 보관</span>`;
     return `<div class="chg">${ks.slice(0,12).map(k=>{const [a,b]=d.changes[k];return `<div><b>${esc(k)}</b>: <span class="old">${val(a)}</span> → <span class="new">${val(b)}</span></div>`}).join('')}${ks.length>12?`<div class="muted">외 ${ks.length-12}개</div>`:''}</div>`+
-      (d.conflicts&&d.conflicts.length?`<div><span class="bg warn">동시 수정</span> <span class="muted">${esc(d.conflicts.join(', '))} — 다른 사용자가 먼저 고친 값을 덮어씀</span></div>`:d.merged?'<div><span class="bg inf">자동 합침</span></div>':'');
+      (d.merged?'<div><span class="bg inf">합침</span></div>':''); // 옛 행(여러 사용자 때)에만 있음
   }
-  if(it.action==='login.fail')return d.locked?'<span class="bg bad">계정 잠김</span>':'';
   if(it.action==='user.update')return Object.entries(d).map(([k,[a,b]])=>`${esc(k)}: ${esc(a)} → ${esc(b)}`).join(' · ');
   if(it.action==='backup')return `<span class="muted">${esc(d.db||'')} · 첨부 ${d.files_copied??0}개 복사</span>`;
   return `<span class="muted">${esc(JSON.stringify(d)).slice(0,200)}</span>`;
@@ -145,29 +131,28 @@ async function renderAudit(more){
   const {items}=await api('/api/admin/audit?'+qs);
   A.items=more?[...A.items,...items]:items;A.more=items.length===200;
   const opt=(o,cur)=>Object.entries(o).map(([k,l])=>`<option value="${k}" ${cur===k?'selected':''}>${l}</option>`).join('');
-  return `<div class="card"><h2>변경 이력</h2><p class="help">모든 등록 · 수정 · 삭제 · 로그인이 기록됩니다. 이력은 누구도 고치거나 지울 수 없습니다. 고치기 전 내용은 기록마다 이전 버전으로 보관됩니다.</p>
+  return `<div class="card"><h2>변경 이력</h2><p class="help">모든 등록 · 수정 · 삭제가 기록됩니다. 이력은 누구도 고치거나 지울 수 없습니다. 고치기 전 내용은 기록마다 이전 버전으로 보관됩니다.</p>
     <div class="row">
       <input type="date" value="${esc(f.from)}" onchange="A.f.from=this.value"> ~ <input type="date" value="${esc(f.to)}" onchange="A.f.to=this.value">
       <select onchange="A.f.coll=this.value"><option value="">모든 종류</option>${opt(COLL,f.coll)}</select>
       <select onchange="A.f.action=this.value"><option value="">모든 동작</option>${opt(ACT,f.action)}</select>
-      <input placeholder="사용자 아이디" value="${esc(f.user)}" onchange="A.f.user=this.value" style="width:120px">
       <input placeholder="검색 (NCR 번호 · 부품 · 내용)" value="${esc(f.q)}" onchange="A.f.q=this.value" style="width:220px">
       ${f.id?`<span class="bg inf">기록 1건만 <span class="lk" onclick="A.f.id='';render()">✕</span></span>`:''}
-      <button class="b p" onclick="render()">조회</button><button class="b" onclick="A.f={coll:'',user:'',action:'',q:'',from:'',to:'',id:''};render()">초기화</button>
+      <button class="b p" onclick="render()">조회</button><button class="b" onclick="A.f={coll:'',action:'',q:'',from:'',to:'',id:''};render()">초기화</button>
       <button class="b" onclick="auditCsv()">CSV</button></div></div>
     <div class="card"><div class="scroll"><table><thead><tr><th class="nw">시각</th><th class="nw">사용자</th><th class="nw">동작</th><th class="nw">종류</th><th>대상</th><th>변경 내용</th></tr></thead><tbody>
     ${A.items.map(it=>`<tr><td class="nw muted">${fmt(it.ts)}</td><td class="nw">${esc(it.name||it.username||'')}</td>
       <td class="nw"><span class="bg ${it.action==='delete'||it.action==='file.delete'||it.action==='login.fail'?'bad':it.action==='create'?'ok':''}">${esc(ACT[it.action]||it.action)}</span></td>
       <td class="nw">${esc(COLL[it.coll]||it.coll||'')}</td>
-      <td>${it.rec_id&&it.coll&&it.coll!=='files'&&it.coll!=='users'?`<span class="lk" onclick="A.f={coll:${jsq(it.coll)},id:${jsq(it.rec_id)},user:'',action:'',q:'',from:'',to:''};render()">${esc(it.label||it.rec_id)}</span>`:esc(it.label||'')}</td>
+      <td>${it.rec_id&&it.coll&&it.coll!=='files'&&it.coll!=='users'?`<span class="lk" onclick="A.f={coll:${jsq(it.coll)},id:${jsq(it.rec_id)},action:'',q:'',from:'',to:''};render()">${esc(it.label||it.rec_id)}</span>`:esc(it.label||'')}</td>
       <td>${changes(it)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">이력이 없습니다</td></tr>'}
     </tbody></table></div>${A.more?`<div style="text-align:center;margin-top:10px"><button class="b" onclick="moreAudit()">더 보기</button></div>`:''}</div>`;
 }
 async function moreAudit(){$('#view').innerHTML=await renderAudit(true)}
 function auditCsv(){
   const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
-  const rows=[['시각','사용자','아이디','동작','종류','대상','변경 내용','IP'],...A.items.map(it=>[fmt(it.ts),it.name,it.username,ACT[it.action]||it.action,COLL[it.coll]||it.coll,it.label,
-    it.detail&&it.detail.changes&&it.action==='update'?Object.entries(it.detail.changes).map(([k,[a,b]])=>`${k}: ${typeof a==='object'?JSON.stringify(a):a??''} → ${typeof b==='object'?JSON.stringify(b):b??''}`).join(' / '):it.detail?JSON.stringify(it.detail):'',it.ip])];
+  const rows=[['시각','사용자','동작','종류','대상','변경 내용'],...A.items.map(it=>[fmt(it.ts),it.name,ACT[it.action]||it.action,COLL[it.coll]||it.coll,it.label,
+    it.detail&&it.detail.changes&&it.action==='update'?Object.entries(it.detail.changes).map(([k,[a,b]])=>`${k}: ${typeof a==='object'?JSON.stringify(a):a??''} → ${typeof b==='object'?JSON.stringify(b):b??''}`).join(' / '):it.detail?JSON.stringify(it.detail):''])];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
   a.download=`QIS_변경이력_${new Date().toISOString().slice(0,10)}.csv`;a.click();
 }
@@ -175,7 +160,7 @@ function auditCsv(){
 /* ---- 백업 · 데이터 ---- */
 async function renderBackup(){
   const b=await api('/api/admin/backup');const l=b.last;
-  return `<div class="card"><h2>서버 자동 백업</h2><p class="help">매일 ${b.hour}시 이후 한 번, DB 전체 사본 · 기록 JSON · 첨부 사본을 백업 폴더에 저장합니다. 날짜별 DB 사본은 ${b.keep}개까지 보관합니다. 백업 폴더를 다른 PC나 네트워크 드라이브로 지정하면 서버 PC 고장에도 복원할 수 있습니다 (data/qis.json 의 backup_dir).</p>
+  return `<div class="card"><h2>자동 백업</h2><p class="help">매일 ${b.hour}시 이후 한 번, DB 전체 사본 · 기록 JSON · 첨부 사본을 백업 폴더에 저장합니다. 날짜별 DB 사본은 ${b.keep}개까지 보관합니다. 백업 폴더를 외장 디스크나 클라우드 폴더로 지정하면 이 PC 고장에도 복원할 수 있습니다 (data/qis.json 의 backup_dir).</p>
     <div class="kv"><div>백업 폴더</div><div><code>${esc(b.dir)}</code></div>
     <div>마지막 백업</div><div>${l?`${fmt(l.at)} <span class="muted">(${l.reason==='manual'?'수동':'자동'} · ${esc(l.db)} · 첨부 ${l.files_copied}개 복사 · ${l.seconds}초)</span>`:'<span class="bg warn">아직 없음</span>'}</div>
     ${b.error?`<div>마지막 오류</div><div><span class="bg bad">${esc(fmt(b.error.at))}</span> ${esc(b.error.error)}</div>`:''}
@@ -183,9 +168,9 @@ async function renderBackup(){
     <div class="row" style="margin-top:12px"><button class="b p" onclick="backupNow(this)">지금 백업</button></div></div>
     <div class="card"><h2>내보내기</h2><p class="help">QIS 백업 형식(JSON)으로 내려받습니다. 다른 PC의 QIS에서 ‘기존 QIS 데이터 가져오기’ (데스크톱 프로그램은 메뉴 ‘파일 › 가져오기’) 로 넣을 수 있습니다. 내려받기도 이력에 남습니다.</p>
     <div class="row"><button class="b" onclick="exportDl(0)">기록만 (사진 제외)</button><button class="b" onclick="exportDl(1)">사진 · 첨부 포함</button></div></div>
-    <div class="card"><h2>기존 QIS 데이터 가져오기</h2><p class="help">개인 QIS(HTML)에서 ‘백업’으로 받은 JSON 파일을 가져옵니다. 사진 포함 백업이면 사진 · 첨부도 함께 들어옵니다. 서버에 기록이 이미 있으면 <b>지금 데이터를 비우고 바꿀지</b> 묻습니다 — 바꾸기 전에 DB 백업을 자동으로 받아 두므로 복원할 수 있습니다. 변경 이력은 그대로 남습니다.</p>
+    <div class="card"><h2>기존 QIS 데이터 가져오기</h2><p class="help">개인 QIS(HTML)에서 ‘백업’으로 받은 JSON 파일을 가져옵니다. 사진 포함 백업이면 사진 · 첨부도 함께 들어옵니다. 이 PC 에 기록이 이미 있으면 <b>지금 데이터를 비우고 바꿀지</b> 묻습니다 — 바꾸기 전에 DB 백업을 자동으로 받아 두므로 복원할 수 있습니다. 변경 이력은 그대로 남습니다.</p>
     <div class="row"><button class="b" onclick="$('#impFile').click()">백업 파일 선택</button><span id="impMsg" class="muted"></span></div></div>
-    <div class="card"><h2>빠진 사진 채우기</h2><p class="help">기록은 사진을 가리키는데 서버에 사진 내용이 없는 경우입니다 (개인 QIS에서 <b>사진 정보만</b> 든 파일 — 1분 자동 저장 <code>QMS_data.json</code> · <code>…_사진제외.json</code> — 로 가져왔을 때). 기록은 그대로 두고 사진만 채웁니다. 두 가지 중 편한 쪽을 쓰세요.<br>
+    <div class="card"><h2>빠진 사진 채우기</h2><p class="help">기록은 사진을 가리키는데 이 PC 에 사진 내용이 없는 경우입니다 (개인 QIS에서 <b>사진 정보만</b> 든 파일 — 1분 자동 저장 <code>QMS_data.json</code> · <code>…_사진제외.json</code> — 로 가져왔을 때). 기록은 그대로 두고 사진만 채웁니다. 두 가지 중 편한 쪽을 쓰세요.<br>
     ① 개인 QIS의 <b>백업 폴더</b>에 있는 <code>QMS_백업_날짜_시각.json</code>(사진 포함) 선택 &nbsp; ② 개인 QIS의 <b>QIS 폴더</b>(또는 그 안의 <code>사진·첨부</code> 폴더) 통째로 선택 — 파일 이름으로 맞춥니다</p>
     <div id="phMiss" class="muted">확인 중…</div>
     <div class="row" style="margin-top:8px"><button class="b" onclick="$('#phJson').click()">① 사진 포함 백업(JSON)에서</button><button class="b" onclick="$('#phDir').click()">② 사진·첨부 폴더에서</button><span id="phMsg" class="muted"></span></div></div>
@@ -227,7 +212,7 @@ $('#phJson').addEventListener('change',async e=>{
     const recs=all.filter(p=>p&&need.has(p.id)&&hasBody(p));
     const metaOnly=all.filter(p=>p&&need.has(p.id)&&!hasBody(p)).length;
     if(!recs.length){msg.textContent='';toast(metaOnly?`이 파일에는 사진 정보만 있고 내용이 없습니다 (${metaOnly}개) — QMS_백업_날짜_시각.json 을 고르거나 ② 사진 폴더를 쓰세요`:'이 파일에 빠진 사진에 해당하는 내용이 없습니다');return}
-    if(!confirm(`${f.name}\n빠진 ${need.size}개 중 ${recs.length}개를 이 파일에서 찾았습니다.\n\n서버에 채울까요?`)){msg.textContent='';return}
+    if(!confirm(`${f.name}\n빠진 ${need.size}개 중 ${recs.length}개를 이 파일에서 찾았습니다.\n\n이 PC 에 채울까요?`)){msg.textContent='';return}
     const n=await phPutAll(recs,msg);msg.textContent='';toast(`사진 ${n}개를 채웠습니다`);await phMissLoad();
   }catch(err){msg.textContent='';toast('채우기 실패: '+err.message)}
 });
@@ -253,20 +238,20 @@ $('#phDir').addEventListener('change',async e=>{
       recs.push({id:m.id,name:info.name||m.name||f.name,mime,size:f.size,kind:info.kind||m.kind||(mime.startsWith('image/')?'photo':'doc'),caption:info.caption||'',createdAt:info.createdAt||new Date(f.lastModified).toISOString(),file:f.name,data});
     }
     if(!recs.length){msg.textContent='';toast(`맞는 파일을 찾지 못했습니다 — 찾는 이름 예: ${notFound.slice(0,3).join(', ')}`);return}
-    if(!confirm(`빠진 ${miss.length}개 중 ${recs.length}개의 파일을 폴더에서 찾았습니다.${notFound.length?`\n못 찾음 ${notFound.length}개: ${notFound.slice(0,3).join(', ')}${notFound.length>3?' …':''}`:''}\n\n서버에 채울까요?`)){msg.textContent='';return}
+    if(!confirm(`빠진 ${miss.length}개 중 ${recs.length}개의 파일을 폴더에서 찾았습니다.${notFound.length?`\n못 찾음 ${notFound.length}개: ${notFound.slice(0,3).join(', ')}${notFound.length>3?' …':''}`:''}\n\n이 PC 에 채울까요?`)){msg.textContent='';return}
     const n=await phPutAll(recs,msg);msg.textContent='';toast(`사진 ${n}개를 채웠습니다${notFound.length?` · 못 찾음 ${notFound.length}개`:''}`);await phMissLoad();
   }catch(err){msg.textContent='';toast('채우기 실패: '+err.message)}
 });
 $('#impFile').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f)return;const m=$('#impMsg');m.textContent='읽는 중…';
   try{const data=JSON.parse(await f.text());
-    if(!confirm(`${f.name}\n불량 ${(data.defects||[]).length}건 · NCR ${(data.ncrs||[]).length}건 · 협력사 ${(data.suppliers||[]).length}곳${Array.isArray(data.photos)?` · 사진/첨부 ${data.photos.length}개`:''}\n\n서버로 가져올까요?`)){m.textContent='';return}
+    if(!confirm(`${f.name}\n불량 ${(data.defects||[]).length}건 · NCR ${(data.ncrs||[]).length}건 · 협력사 ${(data.suppliers||[]).length}곳${Array.isArray(data.photos)?` · 사진/첨부 ${data.photos.length}개`:''}\n\n이 PC 로 가져올까요?`)){m.textContent='';return}
     m.textContent='가져오는 중… (사진이 많으면 몇 분 걸립니다)';
     let imported;
     try{({imported}=await post('/api/admin/import',data))}
     catch(err){
       if(err.code!=='has_records')throw err;
-      if(!confirm('서버에 이미 기록이 있습니다.\n\n지금 기록 · 첨부를 모두 비우고 이 백업으로 바꿀까요?\n(비우기 전 DB 백업을 자동으로 받습니다 · 변경 이력은 유지)')){m.textContent='';return}
+      if(!confirm('이 PC 에 이미 기록이 있습니다.\n\n지금 기록 · 첨부를 모두 비우고 이 백업으로 바꿀까요?\n(비우기 전 DB 백업을 자동으로 받습니다 · 변경 이력은 유지)')){m.textContent='';return}
       m.textContent='비우고 가져오는 중…';
       ({imported}=await post('/api/admin/import',{...data,_replace:true}));
     }

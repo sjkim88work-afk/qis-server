@@ -64,11 +64,6 @@ class DesktopApi:
             return None
         self._c.settings_tab(str(tab))
 
-    def cancel_setup(self):
-        if not self._ok("cancel_setup"):
-            return None
-        self._c.back_to_app()
-
     def recover(self, choice):
         if not self._ok("recover"):
             return None
@@ -80,11 +75,6 @@ class DesktopApi:
         self._c.back_to_app()
 
     # QIS 화면 보조 (desktop.js)
-    def open_page(self, path):
-        if not self._ok("open_page"):
-            return None
-        self._c.open_page(str(path))
-
     def open_report(self, html):
         if not self._ok("open_report"):
             return None
@@ -155,11 +145,11 @@ class Controller:
         self.cfg = None
         self.runner: core.ServerRunner | None = None
         self.window = None
-        self.state = "init"          # setup · app · busy · recover
+        self.state = "init"          # init · app · settings · busy · recover
         self.api = DesktopApi(self)
         self.menu = MenuActions(self)
         self._closing_ok = False
-        self._api_wins: list = []    # 다리(js_api)를 붙인 창들 — 주 창 · open_page 창
+        self._api_wins: list = []    # 다리(js_api)를 붙인 창 (주 창)
         self._own_bases: set[str] = set()   # 이번 실행에서 이 프로그램이 연 서버 주소들 (복원 뒤 포트가 바뀌어도 열린 창 인정)
         self._op = threading.Lock()  # 가져오기 · 복원 · 모드 바꾸기는 한 번에 하나만
 
@@ -278,7 +268,8 @@ class Controller:
             return None, self._start_server()
         except Exception as e:
             log.exception("서버 시작 실패")
-            return self._setup_html(error=f"시작하지 못했습니다: {e}"), None
+            self.state = "settings"
+            return self._settings_html("conn", f"시작하지 못했습니다: {e}"), None
 
     def _start_server(self) -> str:
         core.prepare(self.cfg)
@@ -293,12 +284,8 @@ class Controller:
             self.show(url=self._start_server())
         except Exception as e:
             log.exception("서버 시작 실패")
-            self.show(html=self._setup_html(error=f"시작하지 못했습니다: {e}"))
-
-    def _setup_html(self, error: str = "") -> str:
-        """서버를 못 켰을 때(포트 사용 중 등) 보이는 화면: 프로그램 설정 › 접속 (포트를 바꿔 다시 시작)."""
-        self.state = "settings"
-        return self._settings_html("conn", error)
+            self.state = "settings"
+            self.show(html=self._settings_html("conn", f"시작하지 못했습니다: {e}"))
 
     # ------------------------------------------------------------ 프로그램 설정 (접속 · 저장 위치 · 정보)
     def _settings_html(self, tab: str = "conn", msg: str = "") -> str:
@@ -340,7 +327,6 @@ class Controller:
         else:
             self.window.load_html(html)
 
-    _show = show   # 이전 이름
 
     def tell(self, msg: str):
         try:
@@ -552,16 +538,6 @@ class Controller:
                     pass
 
     # ------------------------------------------------------------ 새 창 · 파일 (다리에서 부름)
-    def open_page(self, path: str):
-        import webview
-        if not self.runner or not re.match(r"^/(?!/)[\w\-./?=&%]*$", path):
-            log.warning("새 창 거부: %r", path)
-            return
-        log.info("새 창: %s", path)
-        w = webview.create_window(TITLE, url=self.runner.base_url + path, js_api=self.api, width=1300, height=880,
-                                  text_select=True, zoomable=True)
-        self._watch(w)
-
     def open_report(self, html: str):
         import webview
         log.info("보고서 창 (%d자)", len(html))
@@ -586,7 +562,7 @@ class Controller:
             p = self._ask_save(name, ("QIS 백업 (*.json)",))
             if not p:
                 return None
-            size = core.export_json(self.runner.app, p, None, photos=photos)
+            size = core.export_json(self.runner.app, p, photos=photos)
             return f"백업 파일을 저장했습니다: {p.name} ({size / 1048576:.1f} MB · 사진 {'포함' if photos else '제외'})"
         except Exception as e:
             log.exception("백업 파일 저장 실패")

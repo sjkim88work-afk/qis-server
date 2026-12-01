@@ -63,7 +63,7 @@ def main():
             pg.evaluate("new Promise(r=>{var s=document.createElement('script');s.src='/csp_probe.js';s.onload=r;s.onerror=r;document.head.appendChild(s)})")
             ok(pg.evaluate("[window.__nf,window.__ev]") == [1, 2], "프로그램 창 CSP: new Function · eval 허용 (pywebview 다리)")
             ok(pg.evaluate("db.defects.length") == 5, "가져온 기록이 보임")
-            ok(pg.evaluate("SRV.name") == "김선중" and pg.evaluate("SRV.role") == "admin", "담당자 이름 · 항상 관리자")
+            ok(pg.evaluate("SRV.name") == "김선중" and pg.evaluate("SRV.role") is None, "담당자 이름 (역할 없음)")
             ok(pg.locator("button[onclick='srvLogout()']").count() == 0 and pg.locator("#srvUser").count() == 0, "로그아웃 · 사용자 표시 없음")
             # 보고서 창 → 프로그램 새 창(html)
             pg.evaluate("dashReport()")
@@ -88,9 +88,7 @@ def main():
             pg.wait_for_timeout(400)
             ok(len(calls(pg, "save_file")) == 2, "분리된 링크 내려받기 → 저장 창")
             # 백업 파일 저장(관리자) → 프로그램
-            pg.evaluate("exportJSON()")
-            pg.wait_for_timeout(100)
-            ok(len(calls(pg, "export_backup")) == 1, "백업 내려받기 → 프로그램 저장")
+            ok(pg.evaluate("typeof exportJSON") == "undefined", "화면의 백업 내려받기 함수 없음 (백업은 관리 화면 · 메뉴)")
             # 브라우저 폴더 선택 · 파일 백업 기능은 지움 (백업 · 복원은 프로그램 메뉴)
             gone = pg.evaluate("['pickRoot','pickDir','pickImport','restoreFromFolder','resetAll','autoBackup'].filter(n=>typeof window[n]!=='undefined').join()")
             ok(gone == "", f"브라우저 폴더 · 파일 백업 기능 없음 ({gone or '없음'})")
@@ -98,7 +96,7 @@ def main():
             panel = pg.evaluate("srvPanel()")
             ok("이 PC의 데이터 폴더" in panel and "사내 서버에 저장" not in panel, "데이터 위치 안내 문구 (이 PC의 데이터 폴더)")
             # 변경 저장 → 서버
-            pg.evaluate("db.suppliers.push({id:'sx1',name:'시험협력사',contacts:[]});persist()")
+            pg.evaluate("db.suppliers.push({id:'sx1',name:'시험협력사',contacts:[]});save()")
             pg.wait_for_timeout(1500)
             ok(not pg.evaluate("srvUnsaved()"), "변경이 서버에 저장됨")
             # 관리 화면 → 저장 후 같은 창에서 이동

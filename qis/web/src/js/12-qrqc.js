@@ -343,7 +343,6 @@ function qqDraftDrop() {
   const d = state.qqDraft;
   if (d && d.added.length) {
     photoDel(d.added).catch(() => {});
-    photoStr = null;
   }
   state.qqDraft = null;
 }
