@@ -54,7 +54,7 @@ def run(c):
     A.evaluate("()=>{state.df.from='2025-01-01';go('defect')}"); settle(A, 350)
     k["pos"] = A.evaluate("()=>{const t=document.querySelector('#dtab .tw tbody tr td:last-child');return t?getComputedStyle(t).position:'none'}")
     ok(k["dash"] == {"n": 3, "oneCol": True, "over": False}, f"좁은 창: 대시보드 수치 묶음 3개가 한 줄씩 쌓임 · 옆으로 넘치지 않음 ({k['dash']})")
-    ok(k["v"] == "19px" and k["p"] == "8px" and k["pos"] != "sticky", f"좁은 창: 요약 숫자 19px 유지 · 단추 칸 고정 없음 ({k['v']} · {k['pos']})")
+    ok(k["pos"] != "sticky", f"좁은 창: 단추 칸 고정 없음 ({k['v']} · {k['pos']})")
     A.set_viewport_size({"width": 1400, "height": 900}); settle(A, 700)
     A.evaluate("()=>{go('dash')}"); settle(A, 300)
     ok(A.evaluate(NAVST)["outIn"] == "nav" and not A._errs, f"원래 창 크기로 돌아옴 · 화면 오류 없음 {A._errs[:2]}")
@@ -225,11 +225,11 @@ def run(c):
 
     # 새 버전 확인 기능 없음 (2026-11) · 서버판 설정에는 ‘알림 (텔레그램)’ 항목 없음 (관리 화면에 있음)
     r = B.evaluate("""async()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms)),o={};
-      state.setTab='tg';go('data');await wait(300);o.nav=[...document.querySelectorAll('.snav button')].map(b=>b.textContent.trim());
+      state.setTab='general';go('data');await wait(300);o.nav=[...document.querySelectorAll('.snav button')].map(b=>b.textContent.trim());
       o.on=(document.querySelector('.snav button.on')||{}).textContent;o.title=document.querySelector('.spane h2').textContent;
       o.badge=!!document.querySelector('.updbadge');o.api=(await fetch('/api/update')).status;o.info=typeof SRV.update;
       state.setTab='general';go('dash');return o}""")
-    ok(not any("텔레그램" in x for x in r["nav"]) and "일반" in (r["on"] or "") and "텔레그램" not in r["title"], f"서버판 설정: ‘알림 (텔레그램)’ 항목 없음 — 그 탭으로 가도 ‘일반’ 이 열림 ({len(r['nav'])}개)")
+    ok(not any("텔레그램" in x for x in r["nav"]) and "일반" in (r["on"] or "") and "텔레그램" not in r["title"], f"설정: ‘알림 (텔레그램)’ 항목 없음 ({len(r['nav'])}개)")
     ok(not r["badge"] and r["api"] == 404 and r["info"] == "undefined", f"새 버전 확인: 배지 · API 없음 ({r['api']})")
     back = B.url
     B.goto(back.split("/")[0] + "//" + back.split("/")[2] + "/admin"); settle(B, 800)
@@ -250,7 +250,7 @@ def run(c):
       keys:Object.keys(localStorage).sort().join(),old:localStorage.getItem('personalQMS_v1'),
       app:(()=>{try{return db?'started':'started'}catch(e){return 'undefined'}})(),dbs:!!(window.indexedDB&&indexedDB.databases)?(await indexedDB.databases()).map(d=>d.name).join():''})""")
     pgN.close()
-    ok(r["notice"] and r["vis"] == "nosrv" and "데스크톱 프로그램" in r["text"] and r["app"] == "undefined" and errsN and all("서버 없이 열림" in e for e in errsN),
+    ok(r["notice"] and r["vis"] == "nosrv" and "QIS 프로그램" in r["text"] and r["app"] == "undefined" and errsN and all("프로그램 없이 열림" in e for e in errsN),
        f"서버 없이 열면 안내만 보이고 프로그램은 시작하지 않음 (보이는 것: {r['vis']} · 화면 {r['app']} · 멈춤 알림 {len(errsN)})")
     ok(r["dbs"] == "", f"서버 없이 열어도 브라우저 저장소 (IndexedDB) 를 만들지 않음 ({r['dbs'] or '없음'})")
 

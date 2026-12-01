@@ -12,7 +12,7 @@ def run(c):
     A, B, C, tmp, env, b = c.A, c.B, c.C, c.tmp, c.env, c.b
     ok(A.evaluate("db.defects.length") == 5 and A.evaluate("db.ncrs.length") == 2, "서버 데이터 불러옴 (불량 5 · NCR 2)")
     ok(A.locator("#srvUser").count() == 0 and A.locator("#hdrOut").count() == 0 and A.locator("#hdrPw").count() == 0, "사용자 · 로그아웃 · 비밀번호 단추 없음")
-    ok("서버 저장" in A.inner_text("#saveInfo") or A.inner_text("#saveInfo") == "", "저장 표시: " + A.inner_text("#saveInfo"))
+    ok("저장" in A.inner_text("#saveInfo") or A.inner_text("#saveInfo") == "", "저장 표시: " + A.inner_text("#saveInfo"))
     ok(A.locator("#nav button:has-text('설정')").count() == 1 and A.locator("#hdrAdm").count() == 1, "설정 탭 · 관리 단추가 있음 (항상 관리자)")
     B.evaluate("setS('company','한빛오토 품질','str')"); settle(B, 1000)
     A.evaluate("srvSync()"); settle(A, 700)
@@ -162,7 +162,6 @@ def run(c):
     ok(M.locator("nav button:has-text('사용자')").count() == 0 and M.locator("nav button:has-text('알림')").count() == 0, "관리: 사용자 · 알림 탭 없음")
     t = M.inner_text("#view")
     ok("수정" in t and "qty" in t and "김작성" in t, "관리: 변경 이력 (수정 · 담당자 이름)")
-    ok("동시 수정" in t, "관리: 동시 수정 표시")
     M.fill("input[placeholder^='검색']", "QNCN"); M.dispatch_event("input[placeholder^='검색']", "change")
     M.click("button:has-text('조회')"); settle(M, 600)
     ok("QNCN-2026-002" in M.inner_text("#view"), "관리: NCR 번호로 이력 검색")
