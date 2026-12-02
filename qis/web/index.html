@@ -10831,7 +10831,7 @@ async function ncrFromDefect(id, extra = []) {
     recvDate: d.delivDate || ((d.source || '').includes('수입') ? d.date : ''),
     spec: d.spec || '',
     actual: d.actual || '',
-    defectDesc: descTplDefect(d, lotOf(d)),
+    defectDesc: descTplDefect(),
     defectQtyText: `${num(d.qty).toLocaleString()} EA / ${d.inspQty ? num(d.inspQty).toLocaleString() + ' EA' : '-'}`,
   });
 }
@@ -11177,7 +11177,7 @@ function editNcr(id, preset, mode) {
     if (r) n.far = r.far;
   } // FAR 은 FAR 화면이 원본 — NCR 창에는 읽기 전용 요약만
   if (!id && !(n.defectDesc || '').trim() && (n.basis || '불량') === '불량')
-    n.defectDesc = descTplDefect(db.defects.find((x) => x.id === curLinks[0]) || null, n.lotNo || ''); // 새 NCR: 불량 내용 서술에 작성 양식을 기본으로
+    n.defectDesc = descTplDefect(); // 새 NCR: 불량 내용 서술에 작성 양식(제목 5줄)을 기본으로
   curStock = (n.stock && n.stock.length ? n.stock : STOCK_DEF.map((l) => ({ loc: l }))).map((r) => ({
     loc: r.loc || '',
     stocked: r.stocked ?? r.qty ?? '',
@@ -12138,20 +12138,14 @@ function renderStock() {
       .join('')}</tbody></table>`;
 }
 // ── NCR — 작성 양식 · 기본값 · 연결 불량 · 저장 · 삭제 · 8D 출력 · CSV ──
-// 불량 내용 서술의 작성 양식 (발행 근거 ‘불량’) — 연결 불량의 내용으로 채움. 새 NCR 에는 기본으로 들어감
-function descTplDefect(d, lot) {
-  const fg =
-    d && (d.fgNo || d.fgName)
-      ? ` (완성품 ${[d.fgNo, d.fgName].filter(Boolean).join(' ')} 에서 발견${d.fgQty ? ` · ${num(d.fgQty).toLocaleString()}대` : ''})`
-      : '';
+// 불량 내용 서술의 작성 양식 (발행 근거 ‘불량’) — 제목 5줄만, 내용은 직접 씀. 새 NCR 에는 기본으로 들어감
+function descTplDefect() {
   return [
-    `1. 발견 일시/장소 (When/Where) : ${d ? (d.date || '') + ' / ' + (d.source || '') + fg : ''}`,
-    `2. 불량 현상 (What) : ${d ? [d.type, d.desc].filter(Boolean).join(' — ') : ''}`,
-    `3. 발생 수량/범위 (How many) : ${
-      d ? num(d.qty).toLocaleString() + ' EA' + (d.inspQty ? ' / ' + num(d.inspQty).toLocaleString() + ' EA 중' : '') : ''
-    }${lot ? ' (LOT ' + lot + ')' : ''}`,
-    `4. 영향 (Impact) : `,
-    `5. 당사 조치 (Containment) : ${d?.containment || ''}`,
+    '1. 발견 일시/장소 (When/Where) : ',
+    '2. 불량 현상 (What) : ',
+    '3. 발생 수량/범위 (How many) : ',
+    '4. 영향 (Impact) : ',
+    '5. 당사 조치 (Containment) : ',
   ].join('\n');
 }
 // 발행 근거를 바꿀 때 — 손대지 않은 빈 불량 양식은 지우고(감사 · PPM 은 양식이 다름), 새 NCR 에서 ‘불량’으로 돌아오면 다시 넣음
@@ -12159,17 +12153,16 @@ function descBasisSwap() {
   const f = $('#mf'),
     ta = f && f.defectDesc;
   if (!ta) return;
-  const blank = descTplDefect(null, '').trim(),
+  const blank = descTplDefect().trim(),
     b = f.basis.value;
   if (b !== '불량' && ta.value.trim() === blank) ta.value = '';
   else if (b === '불량' && !ncrCurId && !ta.value.trim())
-    ta.value = descTplDefect(db.defects.find((x) => x.id === curLinks[0]) || null, f.lotNo.value);
+    ta.value = descTplDefect();
 }
 async function descTemplate() {
   const f = $('#mf'),
-    ta = f.defectDesc,
-    d = db.defects.find((x) => x.id === curLinks[0]);
-  const t = basisTpl(f) || descTplDefect(d || null, f.lotNo.value);
+    ta = f.defectDesc;
+  const t = basisTpl(f) || descTplDefect();
   if (
     ta.value.trim() &&
     !(await askConfirm({

@@ -8,7 +8,7 @@ function editNcr(id, preset, mode) {
     if (r) n.far = r.far;
   } // FAR 은 FAR 화면이 원본 — NCR 창에는 읽기 전용 요약만
   if (!id && !(n.defectDesc || '').trim() && (n.basis || '불량') === '불량')
-    n.defectDesc = descTplDefect(db.defects.find((x) => x.id === curLinks[0]) || null, n.lotNo || ''); // 새 NCR: 불량 내용 서술에 작성 양식을 기본으로
+    n.defectDesc = descTplDefect(); // 새 NCR: 불량 내용 서술에 작성 양식(제목 5줄)을 기본으로
   curStock = (n.stock && n.stock.length ? n.stock : STOCK_DEF.map((l) => ({ loc: l }))).map((r) => ({
     loc: r.loc || '',
     stocked: r.stocked ?? r.qty ?? '',
