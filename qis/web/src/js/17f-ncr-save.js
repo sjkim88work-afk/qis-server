@@ -20,24 +20,6 @@ function descBasisSwap() {
   else if (b === '불량' && !ncrCurId && !ta.value.trim())
     ta.value = descTplDefect();
 }
-async function descTemplate() {
-  const f = $('#mf'),
-    ta = f.defectDesc;
-  const t = basisTpl(f) || descTplDefect();
-  if (
-    ta.value.trim() &&
-    !(await askConfirm({
-      title: '작성 양식을 추가할까요?',
-      msg: '이미 작성한 내용 <b>아래에</b> 양식이 추가됩니다.',
-      ok: '아래에 추가',
-      danger: false,
-    }))
-  )
-    return;
-  ta.value = (ta.value.trim() ? ta.value.trim() + '\n\n' : '') + t;
-  mfDirty = true;
-  ta.focus();
-}
 function defaultReq(type, due, far, site, esc) {
   let b = defaultReq0(type, due);
   const k = () => (b.match(/^\d+\./gm) || []).length + 1;
