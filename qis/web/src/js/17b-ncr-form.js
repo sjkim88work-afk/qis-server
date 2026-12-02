@@ -8,7 +8,7 @@ function editNcr(id, preset, mode) {
     if (r) n.far = r.far;
   } // FAR 은 FAR 화면이 원본 — NCR 창에는 읽기 전용 요약만
   if (!id && !(n.defectDesc || '').trim() && (n.basis || '불량') === '불량')
-    n.defectDesc = descTplDefect(db.defects.find((x) => x.id === curLinks[0]) || null, n.lotNo || ''); // 새 NCR: 불량 내용 서술에 작성 양식을 기본으로
+    n.defectDesc = descTplDefect(); // 새 NCR: 불량 내용 서술에 작성 양식(제목 5줄)을 기본으로
   curStock = (n.stock && n.stock.length ? n.stock : STOCK_DEF.map((l) => ({ loc: l }))).map((r) => ({
     loc: r.loc || '',
     stocked: r.stocked ?? r.qty ?? '',
@@ -84,7 +84,7 @@ function editNcr(id, preset, mode) {
     <label>Defect Q'ty / Sample Size<input name="defectQtyText" value="${esc(n.defectQtyText)}" placeholder="예: 12 / 200, ALL / -"></label>
     <label class="full">Specification (도면사양)<textarea name="spec" style="min-height:44px" placeholder="예: Parting line step ≤ 0.1mm, No grease leakage">${esc(n.spec)}</textarea></label>
     <label class="full">Actual (실제)<textarea name="actual" style="min-height:44px" placeholder="예: Grease leak caused by a gap from parting line mismatch">${esc(n.actual)}</textarea></label>
-    <label class="full">Defect Description (불량 내용 서술) <span><button type="button" class="b s" onclick="descTemplate()">작성 양식 넣기</button> <span class="muted">새 NCR에는 작성 양식이 기본으로 들어갑니다. 통보서 ‘Defect Description’ 제목 아래, 사진 위에 출력됩니다</span></span><textarea name="defectDesc" style="min-height:90px" placeholder="예) 2026-07-18 조립 라인에서 Spindle Nut 그리스 누유 발견. 파팅라인 단차로 틈새 발생, 입고 LOT 20260507 전량 해당 의심.">${esc(n.defectDesc)}</textarea></label>
+    <label class="full">Defect Description (불량 내용 서술) <span><span class="muted">새 NCR에는 작성 양식이 기본으로 들어갑니다. 통보서 ‘Defect Description’ 제목 아래, 사진 위에 출력됩니다</span></span><textarea name="defectDesc" style="min-height:90px" placeholder="예) 2026-07-18 조립 라인에서 Spindle Nut 그리스 누유 발견. 파팅라인 단차로 틈새 발생, 입고 LOT 20260507 전량 해당 의심.">${esc(n.defectDesc)}</textarea></label>
     <label class="full">Supplied part Situation (공급품 현황)<textarea name="supplySit" style="min-height:44px" placeholder="예: LOT 20260507 2,000EA × 24BOX 입고 / 라인 투입 중 발견">${esc(n.supplySit)}</textarea></label>
   </div>
   <div style="margin-top:10px;font-size:12px;color:var(--sub)">Inventory Check (재고 현황) <button type="button" class="b s" onclick="curStock.push({loc:'',stocked:'',ng:''});mfDirty=true;renderStock()">+ 행</button></div>

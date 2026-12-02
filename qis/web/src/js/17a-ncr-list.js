@@ -83,7 +83,7 @@ async function ncrFromDefect(id, extra = []) {
     recvDate: d.delivDate || ((d.source || '').includes('수입') ? d.date : ''),
     spec: d.spec || '',
     actual: d.actual || '',
-    defectDesc: descTplDefect(d, lotOf(d)),
+    defectDesc: descTplDefect(),
     defectQtyText: `${num(d.qty).toLocaleString()} EA / ${d.inspQty ? num(d.inspQty).toLocaleString() + ' EA' : '-'}`,
   });
 }

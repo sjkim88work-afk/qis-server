@@ -780,54 +780,6 @@ function ppmFill() {
   mfDirty = true;
   toast(`기간 PPM ${Math.round(r.ppm).toLocaleString()} 계산됨`);
 }
-function basisTpl(f) {
-  const b = f.basis && f.basis.value;
-  if (b === '공정 감사')
-    return [
-      `1. 감사 일자 / 구분 : ${f.auditDate.value || ''} / ${f.auditType.value || ''}`,
-      `2. 감사 번호·보고서 : ${f.auditRef.value || ''}`,
-      `3. 지적 내용 (What) : ${f.finding.value || ''}`,
-      `4. 관련 기준·요구사항 : `,
-      `5. 요구 사항 : 지적 사항의 원인 분석 및 시정조치(8D) 제출`,
-    ].join('\n');
-  if (b === 'PPM 초과') {
-    const top = (() => {
-      const sid = f.supplierId.value,
-        fr = f.ppmFrom.value,
-        to = f.ppmTo.value;
-      if (!sid || !fr || !to) return '';
-      const m = {};
-      db.defects
-        .filter(
-          (d) =>
-            d.supplierId === sid &&
-            d.date &&
-            d.date.slice(0, 7) >= fr &&
-            d.date.slice(0, 7) <= to &&
-            (!d.resp || d.resp === '협력사' || d.resp === '공동'),
-        )
-        .forEach((d) => {
-          const k = d.type || '기타';
-          m[k] = (m[k] || 0) + num(d.qty);
-        });
-      return Object.entries(m)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 3)
-        .map(([k, v]) => `${k} ${v.toLocaleString()}EA`)
-        .join(', ');
-    })();
-    return [
-      `1. 대상 기간 : ${f.ppmFrom.value || ''} ~ ${f.ppmTo.value || ''}`,
-      `2. 기간 PPM 실적 / 목표 : ${f.ppmVal.value ? Number(f.ppmVal.value).toLocaleString() : ''} PPM / ${
-        f.ppmTarget.value ? Number(f.ppmTarget.value).toLocaleString() : ''
-      } PPM`,
-      `3. 월별 실적 :\n${f.ppmDetail.value || ''}`,
-      `4. 주요 불량 유형 : ${top}`,
-      `5. 요구 사항 : PPM 개선 대책서(8D) 및 월별 개선 목표 제출`,
-    ].join('\n');
-  }
-  return '';
-}
 const CONTAIN_DEF = ['협력사 완제품', '협력사 공정 재공', '운송 중', '당사 재고'];
 function d3DefaultDue(req) {
   return req ? addDays(req, num(db.settings.d3Days) || 1) : '';
