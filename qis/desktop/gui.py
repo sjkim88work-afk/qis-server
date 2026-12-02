@@ -11,6 +11,7 @@ import re
 import shutil
 import tempfile
 import threading
+import uuid
 from datetime import datetime
 import webbrowser
 from pathlib import Path
@@ -542,8 +543,21 @@ class Controller:
         import webview
         log.info("보고서 창 (%d자)", len(html))
         rapi = ReportApi()
-        rapi._win = webview.create_window("QIS 보고서", html=html, js_api=rapi, width=1200, height=900,
-                                          text_select=True, zoomable=True)
+        # 윈도우 WebView2 는 문자열로 넘긴 화면이 2MB(UTF-16 · 약 100만 자)를 넘으면 빈 창이 됨 (사진이 든 NCR 통보서).
+        # 실제 기록: 95만 자는 열림, 186만 자는 NavigateToString 오류.
+        # 그래서 큰 보고서는 임시 파일로 두고 그 파일을 엶 — 폴더는 다음 실행 때 지움 (첨부 열어보기와 같은 폴더)
+        src = {"html": html}
+        if len(html) > 500_000:
+            try:
+                d = Path(tempfile.gettempdir()) / OPEN_DIR
+                d.mkdir(exist_ok=True)
+                f = d / f"report_{uuid.uuid4().hex}.html"
+                f.write_text(html, encoding="utf-8")
+                src = {"url": f.as_uri()}
+            except OSError:
+                log.exception("보고서 임시 파일을 만들지 못함 — 문자열로 엶")
+        rapi._win = webview.create_window("QIS 보고서", js_api=rapi, width=1200, height=900,
+                                          text_select=True, zoomable=True, **src)
 
     def _ask_save(self, name: str, types=()):
         return attach.ask_save(self.window, name, types)

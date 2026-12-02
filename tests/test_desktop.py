@@ -396,6 +396,17 @@ def test_report_window_can_close(monkeypatch):
     api = kw["js_api"]
     assert title == "QIS 보고서" and isinstance(api, gui.ReportApi) and api._win is w
     assert [n for n in dir(api) if not n.startswith("_")] == ["close_report"]     # 화면에 보이는 메서드는 닫기뿐
+    assert kw.get("html") and "url" not in kw
+    # 큰 보고서(사진이 든 통보서)는 임시 파일로 — 윈도우 WebView2 는 2MB 넘는 문자열을 빈 창으로 띄움
+    big = "<html><body>" + "가" * 600_000 + "</body></html>"
+    gui.Controller.open_report(types.SimpleNamespace(), big)
+    kw2 = made[1][1]
+    assert "html" not in kw2 and kw2["url"].startswith("file:")
+    from urllib.parse import unquote, urlparse
+    from urllib.request import url2pathname
+    f = Path(url2pathname(unquote(urlparse(kw2["url"]).path)))
+    assert f.read_text(encoding="utf-8") == big
+    f.unlink()
     api.close_report()
     for _ in range(40):
         if w.destroyed:
