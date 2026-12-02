@@ -167,9 +167,19 @@ function ncrNotifyApply(n, date) {
     if (!n.d3Date && (!n.d3Due || n.d3Due === oldD3)) n.d3Due = d3DefaultDue(date);
   }
 }
-function ncrQuickNotify(id) {
+async function ncrQuickNotify(id) {
   const n = db.ncrs.find((x) => x.id === id);
   if (!n) return;
+  if (
+    !(await askConfirm({
+      title: '협력사에 통보했나요?',
+      items: [`${esc(n.no)} · ${esc(supName(n.supplierId))}`],
+      note: `오늘(${today()}) 날짜로 통보 완료를 기록하고, 대책 요청일 · 회신 기한을 다시 계산합니다.`,
+      ok: '통보 완료',
+      danger: false,
+    }))
+  )
+    return;
   ncrNotifyApply(n, today());
   touch(n);
   save();
