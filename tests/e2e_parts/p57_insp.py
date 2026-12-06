@@ -43,6 +43,14 @@ def run(c):
     # 다른 창에도 반영
     B.evaluate("srvSync()"); settle(B, 800)
     ok(B.evaluate("inspAll().length") == 2 and B.evaluate("partByNo('QP-10299').inspCycle") == 6, "정기검사 기록 · 주기가 다른 창에도 반영")
+    # 기준정보: 품번 검색 → 그 품번이 들어가는 차종 전부 (기준정보 차종 + BOM 에서 쓰는 제품의 차종)
+    m = A.evaluate("""async () => {const bk=JSON.stringify(db.bom),p=partByNo('QP-10299'),pm=p.model;p.model='C/O';
+      db.bom={fg:{},rows:[{fgNo:'FG-A',model:'NE',partNo:'QP-10299',qty:1,level:1},{fgNo:'FG-B',model:'MX5',partNo:'QP-10299',qty:1,level:1}],updatedAt:'t'+Date.now()};
+      go('master');msState.pq='QP-10299';msState.pmodel='';msRefreshPart();await window.__settle(200);
+      const tr=[...document.querySelectorAll('#msPart tbody tr')].find(t=>t.textContent.includes('QP-10299')),o={cell:tr?tr.children[2].textContent.trim():''};
+      msState.pq='';msState.pmodel='MX5';msRefreshPart();o.byModel=document.querySelector('#msPart').textContent.includes('QP-10299');
+      db.bom=JSON.parse(bk);p.model=pm;msState.pmodel='';go('home');return o}""")
+    ok(m["cell"] == "공용 2 MX5 NE" and m["byModel"], f"기준정보 품번 검색 → 들어가는 차종 전부 표시 · 차종 필터에도 걸림 ({m})")
     # 정리: 검사 기록 · 불량 · 주기를 지워 다른 시험에 영향 없게
     A.evaluate("""async () => {window.askConfirm=async()=>true;const d=db.defects.find(x=>x.source==='정기검사');if(d){removeRec('defects',d.id)}
       inspAll().slice().forEach(r=>removeRec('inspections',r.id));const p=partByNo('QP-10299');p.inspCycle='';touch(p);save();go('home')}""")

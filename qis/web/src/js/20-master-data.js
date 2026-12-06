@@ -89,7 +89,7 @@ const SUP_G = {
 const PART_G = {
   partNo: (p) => p.partNo || '',
   name: (p) => p.name || '',
-  model: (p) => p.model || '',
+  model: (p) => inspModelsOf(p).join(' ') || p.model || '',
   sup: (p) => supName(p.supplierId),
   supCode: (p) => supById(p.supplierId)?.code || '',
   price: (p) => (p.price === '' || p.price == null ? '' : partKRW(p)),
@@ -150,11 +150,11 @@ function msPartTable() {
   let L = db.parts.filter(
     (p) =>
       (!msState.psup || p.supplierId === msState.psup) &&
-      (!msState.pmodel || p.model === msState.pmodel) &&
+      (!msState.pmodel || p.model === msState.pmodel || inspModelsOf(p).includes(msState.pmodel)) &&
       (!hasBom || !msState.pbom || (msState.pbom === 'y') === bomUseN(p) > 0) &&
       (!words.length ||
         words.every((w) =>
-          [p.partNo, p.name, p.model, supName(p.supplierId), supById(p.supplierId)?.code || '', supById(p.supplierId)?.short || '']
+          [p.partNo, p.name, p.model, ...inspModelsOf(p), supName(p.supplierId), supById(p.supplierId)?.code || '', supById(p.supplierId)?.short || '']
             .join(' ')
             .toLowerCase()
             .includes(w),
@@ -177,7 +177,7 @@ function msPartTable() {
       (p) =>
         `<tr><td style="white-space:nowrap"><b>${esc(p.partNo)}</b></td><td>${esc(p.name)}${
           p.safety && p.safety !== '해당없음' ? ` <span class="bg bad">${esc(p.safety)}</span>` : ''
-        }</td><td>${esc(p.model)}</td><td class="nw">${esc(supById(p.supplierId)?.code || '')}</td><td>${esc(supName(p.supplierId))}${
+        }</td><td>${partModelsCell(p)}</td><td class="nw">${esc(supById(p.supplierId)?.code || '')}</td><td>${esc(supName(p.supplierId))}${
           supById(p.supplierId)?.short && supById(p.supplierId).short !== supName(p.supplierId)
             ? ` <span class="muted">${esc(supById(p.supplierId).short)}</span>`
             : ''
@@ -194,6 +194,15 @@ function msPartTable() {
     }</td></tr>`
   }
   </tbody></table></div>`;
+}
+// 차종 칸: 그 품번이 들어가는 차종 전부 (기준정보의 차종 + BOM 에서 쓰는 제품의 차종). 여러 차종이면 공용 표시
+function partModelsCell(p) {
+  const ms = inspModelsOf(p);
+  if (ms.length < 2 && p.model !== INSP_CO) return esc(p.model || ms[0] || '');
+  return (
+    `<span class="bg inf" title="여러 차종에 들어가는 공용(캐리오버) 부품">공용 ${ms.length}</span> ` +
+    (ms.map((m) => `<span class="bg mut">${esc(m)}</span>`).join(' ') || '<span class="muted">쓰는 차종 없음</span>')
+  );
 }
 function bomCell(p) {
   const u = bomPartUse(p),
@@ -222,7 +231,7 @@ function msRefreshPart(full) {
   if (b) b.innerHTML = msPartTable();
 }
 function renderMaster() {
-  const models = [...new Set(db.parts.map((p) => p.model).filter(Boolean))].sort(kcmp);
+  const models = [...new Set(db.parts.flatMap((p) => [p.model, ...inspModelsOf(p)]).filter(Boolean))].sort(kcmp);
   if (msState.psup && !supById(msState.psup)) msState.psup = '';
   return `<div>
   <div class="card"><h3>협력사 (${db.suppliers.length})<span class="sp"></span><button class="b s" onclick="exportContactsCSV()">연락망 엑셀</button><button class="b s" onclick="openMasterImport('sup')">엑셀 가져오기</button><button class="b s p" onclick="editSup()">+ 추가</button></h3>
