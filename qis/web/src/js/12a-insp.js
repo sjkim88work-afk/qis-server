@@ -461,8 +461,10 @@ function inspToDefect(id) {
   const r = inspById(id),
     p = r && partByNo(r.partNo);
   if (!r || !p || r.result !== '불합격' || r.defectId) return;
-  inspPend = { id: r.id };
+  const it = inspItems(r),
+    chem = it.hm.s === '불합격' || it.mat.s === '불합격'; // 재질 · 중금속 불합격은 법규 · 안전 영향 — 심각도 영향도를 최고로
   editDefect(null, null, {
+    ...(chem ? { sev: { impact: 4 } } : {}),
     date: r.date,
     source: '정기검사',
     partNo: p.partNo,
@@ -473,6 +475,7 @@ function inspToDefect(id) {
     owner: r.inspector || czMe(),
     resp: '협력사',
   });
+  inspPend = { id: r.id };
 }
 function inspAfterDefect(d) {
   const ip = inspPend;

@@ -95,13 +95,14 @@ function issLinks(i) {
   const cs = [...new Set([...(i.caseIds || []), ...ds.map((d) => d.caseId).filter(Boolean)])].map((x) => czById('cases', x)).filter(Boolean);
   return { ds, ns, cs, n: ds.length + cs.length };
 }
-// 상태는 기록 · 연결에서 자동: 접수 → 조사 중 (인터뷰 · 회의 · 조사 기록) → 분류 완료 (후속 건 있음) → 종결
+// 상태는 기록 · 연결에서 자동: 접수 → 조사 중 (인터뷰 · 회의 · 조사 기록) → 분류 완료 (후속 건 있음) → 종결 대기 (후속 건이 다 끝남) → 종결
 function issStatus(i) {
   if (i.closedAt) return '종결';
-  if (issLinks(i).n) return '분류 완료';
+  if (issLinks(i).n) return issOpenFollow(i).length ? '분류 완료' : '종결 대기';
   return (i.logs || []).some((l) => !l.void && ['인터뷰', '회의', '조사 · 측정', '기타'].includes(l.kind)) ? '조사 중' : '접수';
 }
-const ISS_SCLS = { 접수: 'warn', '조사 중': 'warn', '분류 완료': 'inf', 종결: 'ok' };
+const ISS_SCLS = { 접수: 'warn', '조사 중': 'warn', '분류 완료': 'inf', '종결 대기': 'warn', 종결: 'ok' };
+const issCloseWait = (i) => !i.closedAt && issStatus(i) === '종결 대기';
 const issWait = (i) => !i.closedAt && !issLinks(i).n; // 분류 대기 — 처리 방향 미정
 const issStale = (i) => issWait(i) && diffDays((i.at || i.createdAt || '').slice(0, 10) || today(), today()) > 2;
 const issHot = (i) => !i.closedAt && (i.urg === '긴급' || !!i.special);
@@ -233,7 +234,7 @@ function issOpen(id) {
   if (!issById(id)) return;
   state.tab = 'issue';
   state.issId = id;
-  state.issRoute = state.issRoute || 'defect';
+  state.issRoute = issCloseWait(issById(id)) ? 'close' : state.issRoute || 'defect'; // 후속 건이 다 끝났으면 종결을 먼저 보여 줌
   render();
   issShow(id);
 }
@@ -646,8 +647,8 @@ async function issRoute(id, k) {
     sev: { special: !!i.special },
     issueId: i.id,
   };
-  issPend = { iid: i.id, route: 'defect' };
   editDefect(null, null, preset);
+  issPend = { iid: i.id, route: 'defect' };
   if ((i.photos || []).length) {
     try {
       const rs = await photoGetMany(i.photos);
@@ -712,5 +713,8 @@ function issDashItems() {
         )}일째 처리 방향 미정</li>`,
       ),
     );
+  (db.issues || [])
+    .filter(issCloseWait)
+    .forEach((i) => L.push(`<li><span class="bg warn">이슈 종결 대기</span> <a class="lk" onclick="issOpen('${i.id}')">${esc(i.no)} ${esc(i.title)}</a> — 후속 건(불량 · NCR · RCA)이 모두 끝남</li>`));
   return L.join('');
 }
