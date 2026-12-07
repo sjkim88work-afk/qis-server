@@ -1134,8 +1134,18 @@ function claimStatus(d) {
 }
 const recvOf = (d) => num(d.claim?.recvAmt);
 const recvDateOf = (d) => d.claim?.recvDate || d.claim?.agreeDate || d.claim?.reqDate || d.date || '';
-const recvIn = (d, pre) => (recvDateOf(d).startsWith(pre) ? recvOf(d) : 0);
+// 회수를 나눠 받았으면(claim.recvs) 받은 달마다 따로 셈. recvAmt · recvDate 는 합계 · 마지막 회수일로 함께 저장됨 (예전 기록 · 내보내기와 맞춤)
+const recvRows = (d) => (Array.isArray(d.claim?.recvs) ? d.claim.recvs : []);
+const recvIn = (d, pre) =>
+  recvRows(d).length
+    ? recvRows(d)
+        .filter((x) => (x.date || '').startsWith(pre))
+        .reduce((a, x) => a + num(x.amt), 0)
+    : recvDateOf(d).startsWith(pre)
+      ? recvOf(d)
+      : 0;
 function outstanding(d) {
+  if (d.resp && !['협력사', '공동'].includes(d.resp)) return 0; // 귀책이 사내 · 원인 불명으로 바뀐 건의 청구는 미회수로 세지 않음
   const st = claimStatus(d);
   if (!['청구', '합의', '이의', '일부회수'].includes(st)) return 0;
   const c = d.claim;
@@ -3823,9 +3833,15 @@ function dashReport() {
     .filter((x) => x.cnt || x.open)
     .slice(0, 10);
   const top = [...ds].sort((a, b) => num(b.qty) - num(a.qty)).slice(0, 10);
+  // 지연 · 미종결 숫자는 그 달 말이 아니라 출력하는 날 기준으로만 계산됨 — 지난달 보고서면 그렇게 밝힘
+  const nowTag = m < today().slice(0, 7) ? ' (출력일 현재)' : '';
   const acts = [
     ...replyLate.map((x) => ['회신 지연', x.n.no, supName(x.n.supplierId), `기한 ${x.n.dueDate}`]),
     ...verLate.map((x) => ['유효성 지연', x.n.no, supName(x.n.supplierId), `기한 ${x.n.verifyDue}`]),
+    // NCR 밖의 지연(불량 · RCA · 정기검사)도 진행 현황과 같은 기준으로
+    ...progCases()
+      .filter((c) => c.kind !== 'ncr' && c.late.length)
+      .map((c) => ['기한 지연', `${progKind(c.kind)} ${c.title || ''}`.trim(), c.sup || '', c.late.map((x) => `${x.l} D+${x.n}`).join(', ')]),
     ...recs.map((d) => ['NCR 권고', `${d.date} ${d.partName || d.partNo}`, supName(d.supplierId), ncrReasons(d).join(', ')]),
   ];
   const lbl = ms.map((x) => x.slice(2).replace('-', '.'));
@@ -3848,9 +3864,9 @@ function dashReport() {
     <div><span>불량 건수</span><b>${ds.length}</b><span>전월 ${pds.length} / ${dl(ds.length, pds.length)}</span></div>
     <div><span>불량 수량</span><b>${sum(ds, 'qty').toLocaleString()}</b><span>전월 ${sum(pds, 'qty').toLocaleString()} / ${dl(sum(ds, 'qty'), sum(pds, 'qty'))}</span></div>
     <div><span>실패비용(COPQ)</span><b>${won(cost)}원</b><span>회수 ${won(rec)}원 (${cost ? Math.round((rec / cost) * 100) : 0}%)</span></div>
-    <div class="${open.length ? 'w' : ''}"><span>미종결 NCR</span><b>${open.length}</b><span>당월 발행 ${nNew} / 종결 ${nClose}</span></div>
-    <div class="${replyLate.length ? 'r' : ''}"><span>대책서 회신 지연</span><b>${replyLate.length}</b><span>회신 기한 (8D ${num(S.reply8D) || 7}일 · 간이 ${num(S.replySimple) || 5}일) 기준</span></div>
-    <div class="${verLate.length ? 'r' : ''}"><span>유효성 검증 지연</span><b>${verLate.length}</b><span>승인 후 D+${S.verifyDays}</span></div>
+    <div class="${open.length ? 'w' : ''}"><span>미종결 NCR${nowTag}</span><b>${open.length}</b><span>당월 발행 ${nNew} / 종결 ${nClose}</span></div>
+    <div class="${replyLate.length ? 'r' : ''}"><span>대책서 회신 지연${nowTag}</span><b>${replyLate.length}</b><span>회신 기한 (8D ${num(S.reply8D) || 7}일 · 간이 ${num(S.replySimple) || 5}일) 기준</span></div>
+    <div class="${verLate.length ? 'r' : ''}"><span>유효성 검증 지연${nowTag}</span><b>${verLate.length}</b><span>승인 후 D+${S.verifyDays}</span></div>
     <div class="${recs.length ? 'w' : ''}"><span>NCR 권고 미발행</span><b>${recs.length}</b><span>최근 90일</span></div>
     <div><span>순손실 (COPQ−회수)</span><b>${won(cost - rec)}원</b><span>전월 ${won(pcost - prec)}원</span></div>
   </div>
@@ -3874,12 +3890,12 @@ function dashReport() {
   <div class="sec"><h2>3. 추이 및 파레토</h2><div class="g">
     <div><h3>월별 불량 건수 (12개월)</h3>${barChart(lbl, [{ name: '건수', values: byM.map((a) => a.length), color: '#007A78' }], { h: 200 })}</div>
     <div><h3>월별 불량 수량 (12개월)</h3>${barChart(lbl, [{ name: '수량', values: byM.map((a) => sum(a, 'qty')), color: '#5b8def' }], { h: 200 })}</div>
-    <div><h3>협력사별 불량 수량</h3>${pareto(supMap, '개')}</div>
+    <div><h3>협력사별 불량 수량 (귀책 무관 전체)</h3>${pareto(supMap, '개')}</div>
     <div><h3>불량유형별 건수</h3>${pareto(typeMap, '건')}</div></div></div>
   <div class="sec"><h2>4. 협력사별 현황 (${m})</h2>${
     st.length
       ? `<table><tr><th>협력사</th><th class="n">건수</th><th class="n">A등급</th><th class="n">불량수량</th><th class="n">입고수량</th>
-        <th class="n">PPM</th><th>등급</th><th class="n">NCR(미종결)</th><th class="n">COPQ(원)</th><th class="n">회수(원)</th></tr>
+        <th class="n">PPM</th><th>등급</th><th class="n">NCR(미종결)</th><th class="n">COPQ(전체 귀책, 원)</th><th class="n">회수(원)</th></tr>
     ${st
       .map(
         (x) =>
@@ -3906,7 +3922,7 @@ function dashReport() {
       .join('')}</table>`
       : '<div>해당 월 불량 없음</div>'
   }</div>
-  <div class="sec"><h2>6. 조치 필요 항목</h2>${
+  <div class="sec"><h2>6. 조치 필요 항목${nowTag}</h2>${
     acts.length
       ? `<table><tr><th>구분</th><th>대상</th><th>협력사</th><th>내용</th></tr>${acts
           .slice(0, 20)
@@ -4140,8 +4156,12 @@ function reviewCard(m) {
 }
 /* ================= 부적합 통보서 ================= */
 async function printNotice(id) {
-  const n = db.ncrs.find((x) => x.id === id);
-  if (!n) return;
+  const n0 = db.ncrs.find((x) => x.id === id);
+  if (!n0) return;
+  // 불량 내용 서술을 양식(빈 제목 5줄) 그대로 두었으면 빈 칸으로 출력 — 빈 제목이 협력사에 나가지 않게
+  const blankTpl = (n0.defectDesc || '').trim() === descTplDefect().trim(),
+    n = blankTpl ? { ...n0, defectDesc: '' } : n0;
+  if (blankTpl) toast('불량 내용 서술이 작성 양식 그대로라 비워서 출력합니다 — NCR 창에서 내용을 쓰세요');
   const w = reportWin(),
     S = db.settings,
     sp = supById(n.supplierId),
@@ -4286,7 +4306,7 @@ const ISS_KCLS = {
   '다시 열기': 'warn',
   기타: 'mut',
 };
-// 처리 방향 — 이슈 다음은 불량 등록 · RCA · 종결. FAR 요청과 NCR 발행은 불량 등록 뒤의 단계라 불량의 ‘다음 단계’에서 함
+// 처리 방향 — 이슈 다음은 불량 등록 · 신속대응 · RCA · 종결. FAR 요청과 NCR 발행은 불량 등록 뒤의 단계라 불량의 ‘다음 단계’에서 함
 const ISS_ROUTES = [
   {
     k: 'defect',
@@ -4298,6 +4318,13 @@ const ISS_ROUTES = [
       '저장하면 이 이슈의 후속 건으로 연결',
       'FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)',
     ],
+  },
+  {
+    k: 'qrqc',
+    l: '신속대응',
+    w: '공정 문제를 봉쇄 → 교훈 반영까지 추적할 때',
+    cta: '신속대응 등록 창 열기',
+    m: ['신속대응 등록 창 — 이슈의 품목 · 발견 장소 · 현상이 채워짐', '저장하면 이 이슈의 후속 건으로 연결 · 신속대응에서 불량 등록도 이어서'],
   },
   {
     k: 'rca',
@@ -4362,15 +4389,17 @@ function issLinks(i) {
   const ds = (i.defectIds || []).map((x) => db.defects.find((d) => d.id === x)).filter(Boolean);
   const ns = [...new Set(ds.map((d) => d.ncrId).filter(Boolean))].map((x) => db.ncrs.find((n) => n.id === x)).filter(Boolean);
   const cs = [...new Set([...(i.caseIds || []), ...ds.map((d) => d.caseId).filter(Boolean)])].map((x) => czById('cases', x)).filter(Boolean);
-  return { ds, ns, cs, n: ds.length + cs.length };
+  const qs = (db.qrqcs || []).filter((r) => r.issueId === i.id);
+  return { ds, ns, cs, qs, n: ds.length + cs.length + qs.length };
 }
-// 상태는 기록 · 연결에서 자동: 접수 → 조사 중 (인터뷰 · 회의 · 조사 기록) → 분류 완료 (후속 건 있음) → 종결
+// 상태는 기록 · 연결에서 자동: 접수 → 조사 중 (인터뷰 · 회의 · 조사 기록) → 분류 완료 (후속 건 있음) → 종결 대기 (후속 건이 다 끝남) → 종결
 function issStatus(i) {
   if (i.closedAt) return '종결';
-  if (issLinks(i).n) return '분류 완료';
+  if (issLinks(i).n) return issOpenFollow(i).length ? '분류 완료' : '종결 대기';
   return (i.logs || []).some((l) => !l.void && ['인터뷰', '회의', '조사 · 측정', '기타'].includes(l.kind)) ? '조사 중' : '접수';
 }
-const ISS_SCLS = { 접수: 'warn', '조사 중': 'warn', '분류 완료': 'inf', 종결: 'ok' };
+const ISS_SCLS = { 접수: 'warn', '조사 중': 'warn', '분류 완료': 'inf', '종결 대기': 'warn', 종결: 'ok' };
+const issCloseWait = (i) => !i.closedAt && issStatus(i) === '종결 대기';
 const issWait = (i) => !i.closedAt && !issLinks(i).n; // 분류 대기 — 처리 방향 미정
 const issStale = (i) => issWait(i) && diffDays((i.at || i.createdAt || '').slice(0, 10) || today(), today()) > 2;
 const issHot = (i) => !i.closedAt && (i.urg === '긴급' || !!i.special);
@@ -4382,6 +4411,7 @@ function issOpenFollow(i) {
     ...L.ds.filter((d) => !isDone(d)).map((d) => `불량 ${defLabel(d)} — ${defStage(d).label}`),
     ...L.ns.filter((n) => ncrStatus(n) !== '종결').map((n) => `${n.no} — ${ncrStatus(n)}`),
     ...L.cs.filter(czOpen).map((c) => `${c.CaseNo} — ${c.Stage}`),
+    ...L.qs.filter((r) => !qqDone(r)).map((r) => `${r.no} — 신속대응 진행 중`),
   ];
 }
 // 이슈에 기록 한 건을 넣음 (등록 · 분류 · 종결 때 프로그램이 씀). x: { at:'YYYY-MM-DD[THH:MM]', band, who }
@@ -4429,7 +4459,7 @@ function renderIssue() {
   const out = (i) => {
     const k = issLinks(i);
     return (
-      [k.ds.length && `불량 ${k.ds.length}`, k.ns.length && `NCR ${k.ns.length}`, k.cs.length && `RCA ${k.cs.length}`].filter(Boolean).join(' · ') ||
+      [k.ds.length && `불량 ${k.ds.length}`, k.ns.length && `NCR ${k.ns.length}`, k.cs.length && `RCA ${k.cs.length}`, k.qs.length && `신속대응 ${k.qs.length}`].filter(Boolean).join(' · ') ||
       '<span class="muted">—</span>'
     );
   };
@@ -4502,7 +4532,7 @@ function issOpen(id) {
   if (!issById(id)) return;
   state.tab = 'issue';
   state.issId = id;
-  state.issRoute = state.issRoute || 'defect';
+  state.issRoute = issCloseWait(issById(id)) ? 'close' : state.issRoute || 'defect'; // 후속 건이 다 끝났으면 종결을 먼저 보여 줌
   render();
   issShow(id);
 }
@@ -4710,6 +4740,10 @@ function issDetailHTML(i) {
       (c) =>
         `<a class="isf" onclick="czOpenCase('${c.id}')"><span class="bg warn">RCA</span><span style="flex:1">${esc(c.CaseNo)} · ${esc(c.Title || '')}</span><span class="bg inf">${esc(c.Stage)}</span></a>`,
     ),
+    ...L.qs.map(
+      (r) =>
+        `<a class="isf" onclick="qqOpen('${r.id}')"><span class="bg inf">신속대응</span><span style="flex:1">${esc(r.no)} · ${esc(qqOneLine(r.issue))}</span>${qqBadge(qqOverall(r))}</a>`,
+    ),
   ].join('');
   const of = issOpenFollow(i);
   return `<div class="card">
@@ -4795,6 +4829,12 @@ async function delIssue(id) {
       touch(c);
     }
   });
+  (db.qrqcs || []).forEach((r) => {
+    if (r.issueId === id) {
+      r.issueId = '';
+      touch(r);
+    }
+  });
   attDrop(ph);
   removeRec('issues', id);
   if ($('#modal').classList.contains('on')) closeModal(true);
@@ -4865,6 +4905,19 @@ async function issRoute(id, k) {
     toast(`${i.no} 종결`);
     return;
   }
+  if (k === 'qrqc') {
+    editQrqc(null, {
+      issueId: i.id,
+      date: date > today() ? today() : date,
+      partNo: p ? p.partNo : i.partNo || '',
+      part: p ? p.name || '' : '',
+      model: p ? p.model || '' : '',
+      line: i.loc || '',
+      issue: [i.title, i.desc].filter(Boolean).join(' — '),
+      owner: i.owner || czMe(),
+    });
+    return;
+  }
   if (k === 'rca') {
     const o = {
       Title: i.title,
@@ -4908,15 +4961,15 @@ async function issRoute(id, k) {
     supplierId: p ? p.supplierId || '' : '',
     model: p ? p.model || '' : '',
     qty: i.qty ?? '',
-    desc: [i.title, i.desc].filter(Boolean).join(' — '),
+    desc: [i.title, i.loc ? `위치 ${i.loc}` : '', i.desc].filter(Boolean).join(' — '),
     containment: i.contain ? i.containText || '격리 · 보류함' : '',
     owner: i.owner || czMe(),
     resp,
     sev: { special: !!i.special },
     issueId: i.id,
   };
-  issPend = { iid: i.id, route: 'defect' };
   editDefect(null, null, preset);
+  issPend = { iid: i.id, route: 'defect' };
   if ((i.photos || []).length) {
     try {
       const rs = await photoGetMany(i.photos);
@@ -4981,6 +5034,9 @@ function issDashItems() {
         )}일째 처리 방향 미정</li>`,
       ),
     );
+  (db.issues || [])
+    .filter(issCloseWait)
+    .forEach((i) => L.push(`<li><span class="bg warn">이슈 종결 대기</span> <a class="lk" onclick="issOpen('${i.id}')">${esc(i.no)} ${esc(i.title)}</a> — 후속 건(불량 · NCR · RCA)이 모두 끝남</li>`));
   return L.join('');
 }
 /* ================= 신속대응 (QRQC — 공정품질 신속대응회의 추적표) =================
@@ -5018,7 +5074,7 @@ const QQ_KINDS = [
   '교육',
   '기타',
 ];
-const QQ_SYS = ['등록', '상태 변경', '종결', '다시 열기']; // 프로그램이 남긴 기록 — 수정 · 취소 불가
+const QQ_SYS = ['등록', '상태 변경', '종결', '다시 열기', '연결']; // 프로그램이 남긴 기록 — 수정 · 취소 불가
 const QQ_ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.pptx,.pptm,.ppt,.docx,.doc,.hwp,.hwpx,.txt,.zip';
 const qqAll = () => db.qrqcs || [];
 const qqById = (id) => qqAll().find((x) => x.id === id);
@@ -5198,7 +5254,7 @@ function qqShow(id, keep) {
     ...(RO ? [] : [{ label: '삭제', cls: 'd', fn: () => delQrqc(id) }]),
     ...(pos > 0 ? [{ label: '▲ 이전', left: true, fn: () => qqGo(ord[pos - 1]) }] : []),
     ...(pos >= 0 && pos < ord.length - 1 ? [{ label: '▼ 다음', left: true, fn: () => qqGo(ord[pos + 1]) }] : []),
-    ...(RO ? [] : [{ label: '기본 정보 수정', fn: () => editQrqc(id) }]),
+    ...(RO ? [] : [{ label: '불량 등록', fn: () => qqToDefect(id) }, { label: '기본 정보 수정', fn: () => editQrqc(id) }]),
     { label: '닫기', fn: closeModal },
     ...(RO ? [] : [{ label: '저장', cls: 'p', fn: () => qqSaveAll(id) }]),
   ]);
@@ -5292,6 +5348,7 @@ function qqDetailHTML(r) {
       ${kv('주관부서 · 담당', esc([r.dept, r.owner].filter(Boolean).join(' · ') || '-'), '')}
       ${kv('완료일자', r.ac ? `<span style="color:var(--ok)">${esc(r.ac)} 완료</span>` : `예상 ${esc(r.fc || '-')}`, r.cc ? '고객 ' + esc(r.cc) : '')}
       ${iss ? kv('관련 이슈', `<a class="lk" onclick="issOpen('${iss.id}')">${esc(iss.no)}</a>`, esc(iss.title || '')) : ''}
+      ${qqDefs(r).length ? kv('불량', qqDefs(r).map((d) => `<a class="lk" onclick="editDefect('${d.id}')">${esc(defLabel(d))}</a>`).join('<br>'), '') : ''}
     </div>
     ${r.issue ? `<div style="background:var(--mut);border-radius:6px;padding:10px 12px;margin-top:12px;line-height:1.6"><span class="muted" style="font-size:12px">문제내용</span><br>${nl(r.issue)}</div>` : ''}
     ${r.action ? `<div style="border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-top:8px;line-height:1.6"><span class="muted" style="font-size:12px">조치사항</span><br>${nl(r.action)}</div>` : ''}
@@ -5596,6 +5653,11 @@ function saveQrqc(id) {
   } else {
     r = qqNorm({ id: uid(), no: genDocNo('qrqc', o.date).no, ...o, crit: {}, logs: [], createdAt: now() });
     qqLog(r, '등록', `발견 ${o.date} · ${o.line} · ${qqOneLine(o.issue)}`);
+    const iss = o.issueId && issById(o.issueId);
+    if (iss) {
+      issLog(iss, '분류', `신속대응 등록 — ${r.no}`);
+      touch(iss);
+    }
     if (o.ac) qqLog(r, '종결', `실제 완료일자 ${o.ac}`);
     db.qrqcs.push(r);
   }
@@ -5695,6 +5757,44 @@ function qqDashItems() {
     });
   return L.join('');
 }
+
+// 신속대응 → 불량 등록 (품번 · 현상 · 봉쇄 내용을 채움). 저장되면 qqAfterDefect 가 서로 연결. 관련 이슈가 있으면 이슈에도 연결
+let qqPend = null;
+const qqDefs = (r) => db.defects.filter((d) => d.qrqcId === r.id || (r.defectIds || []).includes(d.id));
+function qqToDefect(id) {
+  const r = qqById(id);
+  if (!r) return;
+  const p = partByNo(r.partNo || ''),
+    S = db.settings,
+    cont = qqC(r, 'cont');
+  editDefect(null, null, {
+    date: r.date,
+    source: S.sources.find((x) => /공정|라인|조립/.test(x)) || S.sources[0],
+    partNo: r.partNo || '',
+    partName: r.part || (p ? p.name || '' : ''),
+    supplierId: p ? p.supplierId || '' : '',
+    model: r.model || (p ? p.model || '' : ''),
+    desc: [r.issue, r.line ? `발견 장소 ${r.line}` : ''].filter(Boolean).join(' — '),
+    containment: cont.note || '',
+    owner: r.owner || czMe(),
+    resp: '미정',
+  });
+  qqPend = { id };
+  if (r.issueId && issById(r.issueId)) issPend = { iid: r.issueId, route: 'defect' };
+}
+function qqAfterDefect(d) {
+  const ip = qqPend;
+  qqPend = null;
+  const r = ip && qqById(ip.id);
+  if (!r) return '';
+  d.qrqcId = r.id;
+  r.defectIds = [...new Set([...(r.defectIds || []), d.id])];
+  qqLog(r, '연결', `불량 등록 — ${defLabel(d)}`);
+  touch(r);
+  touch(d);
+  save();
+  return `신속대응 ${r.no}`;
+}
 /* ================= 정기검사 (협력사 부품 정기검사 — 차종별로 묶어 봄) =================
    · 주기: 차종별 기본 주기(settings.inspCycles[차종], 개월) + 부품 예외(parts[i].inspCycle). 주기가 정해지는 부품만 대상
    · 부품이 속한 차종 = 부품 기준정보의 차종 + BOM 에서 그 부품을 쓰는 제품의 차종. 캐리오버(C/O) 부품은 여러 차종에 공용 —
@@ -5753,10 +5853,17 @@ function inspState(p) {
   if (diffDays(t, due) <= INSP_SOON) return 'soon';
   return 'ok';
 }
-// 다음 할 일: 불합격이면 재검사(불합격 날부터 바로), 아니면 주기에 따른 다음 검사
+// 불합격 기록 → 연결된 불량의 NCR
+const inspNcrOf = (r) => {
+  const d = r && r.defectId && db.defects.find((x) => x.id === r.defectId);
+  return d ? (d.ncrId && db.ncrs.find((n) => n.id === d.ncrId)) || db.ncrs.find((n) => (n.defectIds || []).includes(d.id)) || null : null;
+};
+// 다음 할 일: 불합격이면 재검사 — NCR 이 있으면 협력사 대책을 기다려 그 검증 기한(없으면 회신 기한)에, 없으면 불합격 날부터 바로. 아니면 주기에 따른 다음 검사
 const inspNext = (p) => {
   const l = inspLast(p);
-  return l && l.result === '불합격' ? { next: '재검사', nextDate: l.date } : { next: '정기검사', nextDate: inspDue(p) };
+  if (!l || l.result !== '불합격') return { next: '정기검사', nextDate: inspDue(p) };
+  const n = inspNcrOf(l);
+  return { next: '재검사', nextDate: (n && ncrStatus(n) !== '종결' && (n.verifyDue || n.dueDate)) || l.date };
 };
 const INSP_ST = { late: ['bad', '지연'], ng: ['bad', '불합격 · 재검사'], none: ['warn', '미검사'], soon: ['warn', '도래'], ok: ['ok', '정상'] };
 const INSP_ORD = { late: 0, ng: 1, none: 2, soon: 3, ok: 4 };
@@ -6118,6 +6225,7 @@ async function saveInsp(id) {
     attStore(newRecs, '성적서');
   }
   const result = inspResultOf(items);
+  const before = id ? null : inspLast(p); // 새 검사 직전의 최근 기록 — 불합격 뒤 재검사인지 보려고
   let r;
   if (id) {
     r = inspById(id);
@@ -6144,6 +6252,13 @@ async function saveInsp(id) {
   closeModal(true);
   render();
   toast(`${inspPartLabel(p)} 정기검사 ${result}${result === '합격' ? ` — 다음 예정일 ${inspDue(p)}` : ' — 재검사가 필요합니다'}`);
+  // 불합격 뒤 재검사 합격 — 그 불합격의 NCR 이 아직 열려 있으면 유효성 검증으로 이어 줌
+  const bn = before && before.result === '불합격' && result === '합격' ? inspNcrOf(before) : null;
+  if (bn && ncrStatus(bn) !== '종결')
+    offerAction(`재검사 합격 — ${bn.no} 유효성 검증을 입력하세요`, 'NCR 유효성 검증', () => {
+      editNcr(bn.id);
+      ncrTab('c');
+    });
   if (result === '불합격' && !r.defectId && (await askConfirm({ title: '불량 등록', msg: '불합격 내용을 불량으로 등록할까요?', items: [esc(inspPartLabel(p)), esc(inspFailText(r))].filter(Boolean), ok: '불량 등록' })))
     inspToDefect(r.id);
 }
@@ -6158,8 +6273,10 @@ function inspToDefect(id) {
   const r = inspById(id),
     p = r && partByNo(r.partNo);
   if (!r || !p || r.result !== '불합격' || r.defectId) return;
-  inspPend = { id: r.id };
+  const it = inspItems(r),
+    chem = it.hm.s === '불합격' || it.mat.s === '불합격'; // 재질 · 중금속 불합격은 법규 · 안전 영향 — 심각도 영향도를 최고로
   editDefect(null, null, {
+    ...(chem ? { sev: { impact: 4 } } : {}),
     date: r.date,
     source: '정기검사',
     partNo: p.partNo,
@@ -6170,23 +6287,36 @@ function inspToDefect(id) {
     owner: r.inspector || czMe(),
     resp: '협력사',
   });
+  inspPend = { id: r.id };
 }
 function inspAfterDefect(d) {
   const ip = inspPend;
   inspPend = null;
-  if (!ip) return;
+  if (!ip) return '';
   const r = inspById(ip.id);
-  if (!r) return;
+  if (!r) return '';
   r.defectId = d.id;
   touch(r);
   save();
-  toast('불량을 정기검사 기록에 연결했습니다');
+  return '정기검사 기록';
 }
 async function delInsp(id) {
   const r = inspById(id);
   if (!r) return;
   const ph = inspAllDocs(r);
-  if (!(await askConfirm({ title: '검사 기록을 삭제할까요?', items: [`${esc(r.partNo)} · ${esc(r.date)} · ${esc(r.result)}`, ph.length ? `첨부 ${ph.length}개 함께 삭제` : ''].filter(Boolean) })))
+  const ld = r.defectId && db.defects.find((x) => x.id === r.defectId),
+    ln = inspNcrOf(r);
+  if (
+    !(await askConfirm({
+      title: '검사 기록을 삭제할까요?',
+      items: [
+        `${esc(r.partNo)} · ${esc(r.date)} · ${esc(r.result)}`,
+        ph.length ? `첨부 ${ph.length}개 함께 삭제` : '',
+        ld ? `연결된 불량 ${esc(defLabel(ld))}${ln ? ` · NCR ${esc(ln.no)}` : ''} — 불량 · NCR 은 지워지지 않고 남습니다` : '',
+        r.result === '불합격' ? '이 불합격 기록을 지우면 정기검사 상태가 이전 검사 기준으로 돌아갑니다' : '',
+      ].filter(Boolean),
+    }))
+  )
     return;
   const snap = await takeSnap(ph);
   attDrop(ph);
@@ -6863,14 +6993,18 @@ function dashGo(k) {
   const A = {
     defM: () => D({ from: m + '-01', to: monthEnd(m) }),
     sevA: () => D({ from: m + '-01', to: monthEnd(m), sev: 'A' }),
-    copq: () => go('copq'),
+    copq: () => {
+      state.copqYear = m.slice(0, 4); // 대시보드에서 보던 달의 연도로
+      go('copq');
+    },
     ncrOpen: () => N('open'),
     replyLate: () => N('replyLate'),
     verifyLate: () => N('verifyLate'),
     inv: () => D({ status: 'inv' }),
     ncrRec: () => D({ status: 'ncrRec' }),
     late: () => {
-      state.pf = { ...(state.pf || { kind: '', owner: '', stale: '', sup: '', sort: 'stale' }), late: '1' };
+      // 진행 현황에 남아 있던 필터(종결 보기 · 정체 · 협력사 · 검색)를 풀어야 지연 건이 모두 보임
+      state.pf = { sort: 'stale', ...(state.pf || {}), late: '1', done: false, stale: '', sup: '', kind: '', owner: '', q: '', sel: null, hk: '' };
       go('prog');
     },
   };
@@ -7111,7 +7245,7 @@ function renderDash() {
       ms.map((x) => x.slice(2).replace('-', '.')),
       [{ name: '수량', values: byM.map((a) => sum(a, 'qty')), color: '#3a4252' }],
     )}</div>
-    <div class="card"><h3>${m} 협력사별 불량 수량 (파레토)</h3>${pareto(supMap, '개')}</div>
+    <div class="card"><h3>${m} 협력사별 불량 수량 (파레토 · 귀책 무관 전체)<span class="sp"></span><button class="b s noprint" onclick="state.supFrom='${m}-01';state.supTo=monthEnd('${m}');go('sup')" title="협력사 품질을 이 달 기간으로 엶">협력사 품질</button></h3>${pareto(supMap, '개')}</div>
     <div class="card"><h3>${m} 불량유형별 건수 (파레토)</h3>${pareto(typeMap, '건')}</div>
     ${
       ds.some((d) => d.fgNo || d.fgName)
@@ -7143,7 +7277,7 @@ function renderHome() {
     qqOpen = qqAll().filter((r) => !qqDone(r)),
     ncrOpen = db.ncrs.filter((n) => ncrStatus(n) !== '종결').length,
     cases = progCases(),
-    lateN = cases.filter((c) => c.late.length && c.kind !== 'insp').length,
+    lateN = cases.filter((c) => c.late.length).length, // 진행 현황 '지연'과 같은 기준 (정기검사 포함)
     defOpen = db.defects.filter((d) => !isDone(d)).length,
     invs = db.defects.filter(invOpen).length,
     rcaOpen = (db.cases || []).filter((c) => c.Status === '진행중' || c.Status === '보류').length;
@@ -7302,6 +7436,8 @@ function actCell(d) {
       `czFromDefect('${d.id}')`,
       r === '협력사' ? '수입검사에서 왜 못 걸렀는지 사내 유출 원인 분석' : '사내 원인분석 요청',
     );
+  // 구상 — 협력사 · 공동 귀책이고 비용이 있는데 청구 전이면 할 일로 (완료된 불량도)
+  if (needClaim(d)) todo('구상 청구', `openCost('${d.id}')`, `실패비용 ${won(costTotal(d))}원 — 협력사에 청구`, done);
   // 다음 할 일: 권장(hot) 이 먼저. 한 개만 버튼으로 보이고 나머지는 ⋯ 안에
   T.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0));
   const btn = (t, cls) => `<button class="b s ${cls}" onclick="${t.on}" title="${esc(t.title || '')}">${t.label}</button>`;
@@ -7436,7 +7572,7 @@ function defHeadBox(d, badge, tail) {
 // ── 불량 — 등록 · 수정 창 (화면) ──
 function editDefect(id, copy, preset) {
   const S = db.settings;
-  if (!preset) issPend = inspPend = null;
+  issPend = inspPend = qqPend = null; // 취소된 창의 연결 대기값이 다음 창에 붙지 않게 — 연결할 창은 이 함수를 부른 뒤 다시 정함
   let d = id
     ? { ...db.defects.find((x) => x.id === id) }
     : { date: today(), source: S.sources[0], resp: /수입/.test(S.sources[0]) ? '협력사' : '미정', owner: S.owners[0] || '' };
@@ -7901,6 +8037,8 @@ function editInv(id, focus, stage) {
   <div class="fg">
     <label>귀책 판정<select name="inv_verdict" onchange="invVerdictI()">${opts(VERDICTS, iv.verdict, true)}</select></label>
     <label>판정일<input type="date" name="inv_verdictDate" value="${esc(iv.verdictDate)}"></label>
+    <label>원인 품번 <span style="font-size:11px">(협력사 귀책이면 필요)</span><input name="cause_partNo" data-combo="parts" autocomplete="off" value="${esc(d.partNo)}" placeholder="품번 · 품명으로 검색" onchange="invCausePart()"></label>
+    <label>원인 협력사<select name="cause_sup">${supOpts(d.supplierId, '협력사 미지정')}</select></label>
     <label id="shareL" style="${
       iv.verdict === '공동' ? '' : 'display:none'
     }">협력사 부담 비율 (%)<input type="number" min="0" max="100" name="inv_share" value="${esc(iv.share)}" placeholder="합의 비율"></label>
@@ -7941,8 +8079,13 @@ function invVerdictI() {
   if (v && !f.inv_verdictDate.value) f.inv_verdictDate.value = today();
   const sl = $('#shareL');
   if (sl) sl.style.display = v === '공동' ? '' : 'none';
-  const d = db.defects.find((x) => x.id === invCurId);
-  if (v === '협력사' && d && !d.partNo) toast('협력사 귀책 — 불량에 원인 품번을 지정해야 NCR을 발행할 수 있습니다');
+  if (v === '협력사' && !String(f.cause_partNo?.value || '').trim()) toast('협력사 귀책 — 원인 품번을 지정해야 NCR을 발행할 수 있습니다');
+}
+// 원인 품번을 고르면 그 부품의 협력사로 맞춤
+function invCausePart() {
+  const f = $('#mf'),
+    p = partByNo(String(f.cause_partNo.value || '').trim());
+  if (p && p.supplierId) f.cause_sup.value = p.supplierId;
 }
 function saveInv(id, keep) {
   const d = db.defects.find((x) => x.id === id);
@@ -7962,6 +8105,19 @@ function saveInv(id, keep) {
     toast('공동 귀책은 협력사 부담 비율을 입력하세요');
     return false;
   }
+  // FAR 창에서 정한 원인 품번 · 협력사를 불량에 반영 (불량 창을 다시 열지 않게)
+  const cpn = String(o.cause_partNo ?? d.partNo ?? '').trim();
+  if (o.cause_partNo !== undefined && cpn !== (d.partNo || '')) {
+    const p = partByNo(cpn);
+    d.partNo = cpn;
+    if (p) {
+      d.partName = p.name || d.partName || '';
+      if (p.model) d.model = p.model;
+    }
+  }
+  if (o.cause_sup !== undefined && o.cause_sup !== (d.supplierId || '')) d.supplierId = o.cause_sup;
+  delete o.cause_partNo;
+  delete o.cause_sup;
   const prev = (d.inv || {}).verdict || '';
   if (iv.verdict) {
     if (!iv.verdictDate) iv.verdictDate = today();
@@ -8445,7 +8601,8 @@ function autoEvents(d, n, lbl) {
     if (c) {
       if (c.reqDate) add(c.reqDate, `구상 청구 ${won(c.reqAmt)}원`, sl);
       if (c.agreeDate) add(c.agreeDate, `구상 합의 ${won(c.agreeAmt)}원`, sl);
-      if (c.recvDate) add(c.recvDate, `구상 회수 ${won(c.recvAmt)}원${c.method ? ' (' + c.method + ')' : ''}`, sl);
+      if (recvRows(d).length) recvRows(d).forEach((x) => x.date && add(x.date, `구상 회수 ${won(x.amt)}원${c.method ? ' (' + c.method + ')' : ''}`, sl));
+      else if (c.recvDate) add(c.recvDate, `구상 회수 ${won(c.recvAmt)}원${c.method ? ' (' + c.method + ')' : ''}`, sl);
     }
   }
   if (n) {
@@ -9255,6 +9412,7 @@ document.addEventListener('keydown', (ev) => {
 function costInit(d, inForm) {
   curCosts = JSON.parse(JSON.stringify(d.costs || []));
   curClaim = JSON.parse(JSON.stringify(d.claim || {}));
+  if (!Array.isArray(curClaim.recvs)) curClaim.recvs = curClaim.recvAmt || curClaim.recvDate ? [{ date: curClaim.recvDate || '', amt: curClaim.recvAmt }] : [];
   curBase = JSON.parse(JSON.stringify(d.costBase || {}));
   costCtx = inForm ? null : d;
   renderCostBox();
@@ -9338,10 +9496,18 @@ function claimOut() {
     ['reqDate', 'reqAmt', 'agreeAmt', 'agreeDate', 'recvDate', 'recvAmt', 'memo', 'disputeReason', 'waiveReason'].some((k) =>
       String(c[k] || '').trim(),
     ) ||
+    (c.recvs || []).some((x) => num(x.amt) > 0) ||
     c.dispute ||
     c.waive;
   if (!has) return undefined;
   const o = { ...c };
+  // 회수 줄: 금액이 있는 줄만, 날짜를 비우면 오늘 (회수가 엉뚱한 달 COPQ 로 가지 않게). 합계 · 마지막 날짜를 recvAmt · recvDate 로
+  if (Array.isArray(c.recvs)) {
+    o.recvs = c.recvs.filter((x) => num(x.amt) > 0).map((x) => ({ date: x.date || today(), amt: num(x.amt) }));
+    o.recvAmt = o.recvs.length ? o.recvs.reduce((a, x) => a + x.amt, 0) : '';
+    o.recvDate = o.recvs.length ? o.recvs.map((x) => x.date).sort().pop() : '';
+    if (!o.recvs.length) delete o.recvs;
+  }
   ['reqAmt', 'agreeAmt', 'recvAmt'].forEach((k) => (o[k] = o[k] === '' || o[k] == null ? '' : num(o[k])));
   return o;
 }
@@ -9446,8 +9612,14 @@ function renderCostBox() {
     }<input type="number" min="0" value="${esc(c.reqAmt)}" oninput="setClaim('reqAmt',this.value)"></label>
     <label>합의액 (원)<input type="number" min="0" value="${esc(c.agreeAmt)}" oninput="setClaim('agreeAmt',this.value)"></label>
     <label>합의일<input type="date" value="${esc(c.agreeDate)}" onchange="setClaim('agreeDate',this.value)"></label>
-    <label>회수일<input type="date" value="${esc(c.recvDate)}" onchange="setClaim('recvDate',this.value)"></label>
-    <label>회수액 (원)<input type="number" min="0" value="${esc(c.recvAmt)}" oninput="setClaim('recvAmt',this.value)"></label>
+    <div class="full"><div style="font-size:12px;color:var(--muted)">회수 <span style="font-size:11px">(나눠 받으면 줄을 더하세요 — 받은 달마다 COPQ 회수에 들어갑니다)</span></div>${(c.recvs || [])
+      .map(
+        (x, i) =>
+          `<div class="row" style="gap:6px;margin-top:4px"><input type="date" value="${esc(x.date)}" onchange="setRecv(${i},'date',this.value)" aria-label="회수일"><input type="number" min="0" value="${esc(
+            x.amt,
+          )}" oninput="setRecv(${i},'amt',this.value)" placeholder="회수액 (원)" aria-label="회수액" style="flex:1"><button type="button" class="b s" onclick="delRecv(${i})" aria-label="회수 줄 삭제">삭제</button></div>`,
+      )
+      .join('')}<button type="button" class="b s" style="margin-top:4px" onclick="addRecv()">+ 회수 줄</button></div>
     <label>회수 방법<select onchange="setClaim('method',this.value)">${opts(['입금', '상계', '대체품', '기타'], c.method, true)}</select></label>
     <label>메모<input value="${esc(c.memo)}" placeholder="공문 번호 등" oninput="setClaim('memo',this.value)"></label>
     <label class="row" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" ${c.dispute ? 'checked' : ''} onchange="setClaim('dispute',this.checked);renderCostBox()"> 협력사 이의 제기</label>
@@ -9462,6 +9634,25 @@ function claimBadge() {
   return st
     ? `<span class="bg ${CLAIM_CLS[st]}">${st}</span>${o ? ` <span class="bg bad">미회수 ${won(o)}원</span>` : ''}`
     : '<span class="bg mut">미청구</span>';
+}
+function setRecv(i, k, v) {
+  const r = (curClaim.recvs || [])[i];
+  if (!r) return;
+  r[k] = v;
+  mfDirty = true;
+  const e = $('#clmSt');
+  if (e) e.innerHTML = claimBadge();
+}
+function addRecv() {
+  curClaim = curClaim || {};
+  (curClaim.recvs = curClaim.recvs || []).push({ date: today(), amt: '' });
+  mfDirty = true;
+  renderCostBox();
+}
+function delRecv(i) {
+  (curClaim.recvs || []).splice(i, 1);
+  mfDirty = true;
+  renderCostBox();
 }
 function setClaim(k, v) {
   curClaim = curClaim || {};
@@ -9879,18 +10070,18 @@ async function saveDefect(id) {
   save();
   closeModal(true);
   render();
+  // 정기검사 · 신속대응에서 연 창이면 연결 — 연결 안내는 심각도 안내에 붙여 한 번만 띄움 (따로 띄우면 앞의 안내가 덮임)
+  const linked = id ? [] : [inspAfterDefect(d), qqAfterDefect(d)].filter(Boolean),
+    lk = linked.length ? ` · ${linked.join(' · ')}에 연결` : '';
   if (!d.ncrId) {
     const v = sevOf(d),
       st = defStage(d);
-    toast(`심각도 ${v.grade} (${v.score}점) → ${st.label}`);
+    toast(`심각도 ${v.grade} (${v.score}점) → ${st.label}${lk}`);
     const rs = ncrReasons(d);
     if (rs.length && ['협력사', '공동'].includes(d.resp || '협력사') && !invOpen(d))
       offerAction(`${rs[0]} — NCR 발행 권고`, 'NCR 발행', () => ncrFromDefect(d.id));
-  }
-  if (!id) {
-    issAfterDefect(d);
-    inspAfterDefect(d);
-  }
+  } else if (lk) toast(`저장됨${lk}`);
+  if (!id) issAfterDefect(d);
   return d.id;
 }
 const logPhotoIds = (logs) => (logs || []).flatMap((l) => [...(l.photos || []), ...(l.hist || []).flatMap((h) => h.photos || [])]);
@@ -10709,14 +10900,14 @@ async function ncrFromDefect(id, extra = []) {
   // 같은 이슈에서 나온 다른 불량에 진행 중인 NCR 이 있으면 — 그 NCR 에 이 불량을 묶을지, 새 NCR 을 발행할지 물음 (같은 건으로 NCR 이 여러 장 생기는 것을 막음)
   {
     const is = !d.ncrId && d.issueId && typeof issById === 'function' ? issById(d.issueId) : null;
-    const ns = is
-      ? issLinks(is)
-          .ns.filter((n) => ncrStatus(n) !== '종결' && (!d.supplierId || !n.supplierId || n.supplierId === d.supplierId))
-          .sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''))
-      : [];
+    // 같은 이슈의 NCR + 같은 품번 · 협력사의 진행 중 NCR (정기검사 재검사 불합격 등으로 같은 문제에 NCR 이 또 생기지 않게)
+    const same = !d.ncrId && d.partNo && d.supplierId ? db.ncrs.filter((n) => n.partNo === d.partNo && n.supplierId === d.supplierId) : [];
+    const ns = [...new Set([...(is ? issLinks(is).ns : []), ...same])]
+      .filter((n) => ncrStatus(n) !== '종결' && (!d.supplierId || !n.supplierId || n.supplierId === d.supplierId))
+      .sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
     if (ns.length) {
       const r = await askConfirm({
-        title: `같은 이슈(${is.no})에 진행 중인 NCR이 있습니다`,
+        title: is ? `같은 이슈(${is.no})에 진행 중인 NCR이 있습니다` : `같은 품번 · 협력사에 진행 중인 NCR이 있습니다`,
         msg: '같은 건이면 기존 NCR에 이 불량을 연결하세요. 다른 건이면 새 NCR을 발행하세요.',
         items: ns.map(
           (n) =>
@@ -11130,18 +11321,20 @@ function editNcr(id, preset, mode) {
   } // FAR 은 FAR 화면이 원본 — NCR 창에는 읽기 전용 요약만
   if (!id && !(n.defectDesc || '').trim() && (n.basis || '불량') === '불량')
     n.defectDesc = descTplDefect(); // 새 NCR: 불량 내용 서술에 작성 양식(제목 5줄)을 기본으로
-  curStock = (n.stock && n.stock.length ? n.stock : STOCK_DEF.map((l) => ({ loc: l }))).map((r) => ({
+  // 봉쇄 표 (공통 부품). NCR 의 표가 비어 있으면 연결된 불량의 표를 가져옴 — 표는 한 건에 한 개
+  const ctSeed =
+    n.contain && n.contain.length ? null : curLinks.map((i) => db.defects.find((x) => x.id === i)).find((x) => x && ctClean(x.contain).length);
+  // 재고 현황이 비어 있으면 봉쇄 표의 위치 · 대상 · 불량 수량으로 채움 (같은 내용을 두 번 쓰지 않게)
+  const ctRows = ctClean(ctSeed ? ctSeed.contain : n.contain);
+  curStock = (
+    n.stock && n.stock.length ? n.stock : ctRows.length ? ctRows.map((r) => ({ loc: r.loc, stocked: r.target, ng: r.ng })) : STOCK_DEF.map((l) => ({ loc: l }))
+  ).map((r) => ({
     loc: r.loc || '',
     stocked: r.stocked ?? r.qty ?? '',
     ng: r.ng ?? '',
   }));
   curExcl = new Set(n.photoExcl || []);
-  {
-    // 봉쇄 표 (공통 부품). NCR 의 표가 비어 있으면 연결된 불량의 표를 가져옴 — 표는 한 건에 한 개
-    const seed =
-      n.contain && n.contain.length ? null : curLinks.map((i) => db.defects.find((x) => x.id === i)).find((x) => x && ctClean(x.contain).length);
-    ctInit(seed ? seed.contain : n.contain, CONTAIN_DEF, 'ncr');
-  }
+  ctInit(ctSeed ? ctSeed.contain : n.contain, CONTAIN_DEF, 'ncr');
   vfLotsInit(n);
   curEvals = JSON.parse(JSON.stringify(n.evals || []));
   curEvIdx = Math.max(0, curEvals.length - 1);
@@ -12264,30 +12457,44 @@ function renderNcrCost() {
   const cat = {};
   let tot = 0,
     req = 0,
-    recv = 0;
+    recv = 0,
+    os = 0;
   ds.forEach((d) => {
     (d.costs || []).forEach((c) => {
       cat[c.cat || '기타'] = (cat[c.cat || '기타'] || 0) + num(c.amt);
       tot += num(c.amt);
     });
-    if (d.claim) {
+    if (d.claim && !d.claim.waive) {
+      // 미회수는 COPQ · 대시보드와 같은 기준(outstanding) — 포기한 건은 빼고, 더 받은 건이 다른 건의 미회수를 덮지 않게
       req += num(d.claim.agreeAmt || d.claim.reqAmt);
       recv += num(d.claim.recvAmt);
+      os += outstanding(d);
     }
   });
   const rows = COST_CATS.filter((k) => cat[k])
     .map((k) => `<tr><td>${esc(k)}</td><td class="n">${won(cat[k])} 원</td></tr>`)
     .join('');
+  // 불량별 비용 · 구상 입력 창으로 바로 (불량 관리로 돌아가지 않게)
+  const per = RO
+    ? ''
+    : `<div style="display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px">${ds
+        .map(
+          (d) =>
+            `<div><a class="lk" onclick="routeGo(&quot;openCost('${d.id}')&quot;)">${esc(defLabel(d))}</a> <span class="muted">${costTotal(d) ? won(costTotal(d)) + '원' : '비용 없음'}${
+              claimStatus(d) ? ' · 구상 ' + esc(claimStatus(d)) : needClaim(d) ? ' · 구상 청구 전' : ''
+            }</span></div>`,
+        )
+        .join('')}<div class="muted" style="font-size:12px">불량을 누르면 비용 · 구상 입력 창이 열립니다</div></div>`;
   box.innerHTML =
     tot || req
       ? `<div class="tw" style="max-width:420px"><table><tbody>${rows}<tr><th>합계</th><th class="n">${won(tot)} 원</th></tr>${
           req
             ? `<tr><td>구상 청구(합의)</td><td class="n">${won(req)} 원</td></tr><tr><td>회수</td><td class="n">${won(recv)} 원${
-                req > recv ? ` <span class="bg warn">미회수 ${won(req - recv)}</span>` : ''
+                os ? ` <span class="bg warn">미회수 ${won(os)}</span>` : ''
               }</td></tr>`
             : ''
-        }</tbody></table></div>`
-      : `<div class="muted" style="font-size:13px">연결된 불량 ${ds.length}건에 입력된 비용이 없습니다.</div>`;
+        }</tbody></table></div>${per}`
+      : `<div class="muted" style="font-size:13px">연결된 불량 ${ds.length}건에 입력된 비용이 없습니다.</div>${per}`;
 }
 function refreshLinks() {
   const box = $('#linkBox');
@@ -12336,7 +12543,8 @@ function refreshLinks() {
 }
 function saveNcr(id) {
   const o = gather(),
-    S = db.settings;
+    S = db.settings,
+    wasClosed = !!id && ncrStatus(db.ncrs.find((x) => x.id === id) || {}) === '종결';
   if (tl.kind === 'ncr' && ((document.getElementById('lgText') || {}).value || '').trim()) {
     if (!tlPushDraft()) {
       ncrTab('d');
@@ -12503,10 +12711,20 @@ function saveNcr(id) {
   closeModal(true);
   if (state.tab !== 'ncr' && state.tab !== 'case' && !id) {
     state.tab = 'ncr';
+    state.issId = null; // 이슈에서 이어 발행했으면 NCR 목록 위에 이슈 창이 다시 뜨지 않게
   }
   render();
   toast(`${n.no} 저장됨 (상태: ${ncrStatus(n)})`);
+  if (!wasClosed && ncrStatus(n) === '종결') ncrAfterClose(n);
   return n.id;
+}
+// NCR 종결 직후 — 연결된 불량이 아직 안 끝났으면 그것을, 다 끝났으면 이슈 종결을 안내 (상위 기록이 열린 채 잊히지 않게)
+function ncrAfterClose(n) {
+  const ds = db.defects.filter((d) => d.ncrId === n.id || (n.defectIds || []).includes(d.id)),
+    od = ds.find((d) => !isDone(d));
+  if (od) return offerAction(`${n.no} 종결 · 불량 ${defLabel(od)} 은 아직 ‘${defStage(od).label}’`, '불량 열기', () => editDefect(od.id));
+  const iss = (db.issues || []).find((i) => issCloseWait(i) && ds.some((d) => d.issueId === i.id || (i.defectIds || []).includes(d.id)));
+  if (iss) offerAction(`${n.no} 종결 · ${iss.no} 이슈의 후속 건이 모두 끝남`, '이슈 종결', () => issOpen(iss.id));
 }
 async function delNcr(id) {
   const n = db.ncrs.find((x) => x.id === id);
@@ -13980,6 +14198,7 @@ function renderCopq() {
     if (d.date) yrs.add(d.date.slice(0, 4));
     (d.costs || []).forEach((c) => c.date && yrs.add(c.date.slice(0, 4)));
     if (d.claim?.recvDate) yrs.add(d.claim.recvDate.slice(0, 4));
+    recvRows(d).forEach((x) => x.date && yrs.add(x.date.slice(0, 4)));
   });
   const years = [...yrs].sort().reverse();
   const ms = Array.from({ length: 12 }, (_, i) => `${y}-${pad(i + 1)}`);

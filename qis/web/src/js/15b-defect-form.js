@@ -1,7 +1,7 @@
 // ── 불량 — 등록 · 수정 창 (화면) ──
 function editDefect(id, copy, preset) {
   const S = db.settings;
-  if (!preset) issPend = inspPend = null;
+  issPend = inspPend = qqPend = null; // 취소된 창의 연결 대기값이 다음 창에 붙지 않게 — 연결할 창은 이 함수를 부른 뒤 다시 정함
   let d = id
     ? { ...db.defects.find((x) => x.id === id) }
     : { date: today(), source: S.sources[0], resp: /수입/.test(S.sources[0]) ? '협력사' : '미정', owner: S.owners[0] || '' };

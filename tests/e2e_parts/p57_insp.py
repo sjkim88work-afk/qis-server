@@ -51,6 +51,36 @@ def run(c):
       msState.pq='';msState.pmodel='MX5';msRefreshPart();o.byModel=document.querySelector('#msPart').textContent.includes('QP-10299');
       db.bom=JSON.parse(bk);p.model=pm;msState.pmodel='';go('home');return o}""")
     ok(m["cell"] == "공용 2 MX5 NE" and m["byModel"], f"기준정보 품번 검색 → 들어가는 차종 전부 표시 · 차종 필터에도 걸림 ({m})")
+    # 업무 흐름 점검(2026-12) 고침: 대기값 누수 · 재질/중금속 심각도 · 이슈 종결 대기 · 대시보드 지연 필터
+    w = A.evaluate("""async () => {const o={};
+      issPend={iid:'zz'};editDefect(null,null,{partNo:'QP-10299'});o.leak=issPend;mfDirty=false;closeModal(true);
+      const r={id:'t-insp',partNo:'QP-10299',date:today(),result:'불합격',items:{hm:{s:'불합격'}}};inspAll().push(r);
+      const ed=editDefect;let pre=null;editDefect=(a,b,p)=>{pre=p};inspToDefect(r.id);editDefect=ed;o.impact=pre&&pre.sev&&pre.sev.impact;o.pend=inspPend&&inspPend.id;
+      inspPend=null;db.inspections=inspAll().filter(x=>x!==r);
+      const d=db.defects.find(x=>isDone(x)&&!x.caseId&&(!x.ncrId||ncrStatus(db.ncrs.find(n=>n.id===x.ncrId)||{})==='종결'));
+      if(d){const i={id:'t-iss',no:'ISS-T',title:'t',defectIds:[d.id],logs:[]};db.issues.push(i);o.st=issStatus(i);o.dash=issDashItems().includes('이슈 종결 대기');
+        o.wait=issCloseWait(i);db.issues=db.issues.filter(x=>x!==i)}
+      state.pf={done:true,q:'zz',stale:'14',sup:'s1'};dashGo('late');await window.__settle(200);o.pf=[state.pf.late,state.pf.done,state.pf.q,state.pf.stale,state.pf.sup].join('|');
+      state.pf=null;go('home');return o}""")
+    ok(w["leak"] is None, "불량 창을 열 때 앞서 취소된 이슈 연결 대기값이 남지 않음")
+    ok(w["impact"] == 4 and w["pend"] == "t-insp", f"정기검사 중금속 불합격 → 불량 심각도 영향도 4 · 검사 연결 대기 ({w})")
+    ok(w.get("st", "종결 대기") == "종결 대기" and w.get("dash", True) and w.get("wait", True), f"후속 건이 다 끝난 이슈 → 종결 대기 · 할 일에 표시 ({w})")
+    ok(w["pf"] == "1|false|||", f"대시보드 지연 → 진행 현황의 남은 필터를 풀고 지연만 ({w['pf']})")
+    # 업무 흐름 점검 2차: 회수 나눠 받기 · 신속대응 ↔ 이슈 · 불량
+    v = A.evaluate("""async () => {const o={};
+      const d={claim:{recvs:[{date:'2026-01-05',amt:100},{date:'2026-02-03',amt:50}]}};o.recv=[recvIn(d,'2026-01'),recvIn(d,'2026-02')].join();
+      curClaim={reqAmt:200,recvs:[{date:'',amt:'30'},{date:'2026-01-01',amt:'20'},{date:'2026-01-02',amt:''}]};const c=claimOut();o.out=[c.recvAmt,c.recvs.length,c.recvs[0].date===today(),c.recvDate].join();curClaim={};
+      const i={id:'t-i2',no:'ISS-T2',title:'t',defectIds:[],logs:[]};db.issues.push(i);
+      const r={id:'t-qq',no:'QQ-T',date:today(),partNo:'QP-10299',part:'부품',issue:'문제',line:'L1',issueId:'t-i2',crit:{},logs:[]};db.qrqcs.push(r);
+      o.links=issLinks(i).qs.length;o.st=issStatus(i);
+      qqToDefect('t-qq');await window.__settle(150);o.form=document.querySelector('#mf [name=partNo]').value;o.pend=(qqPend||{}).id+'|'+(issPend||{}).iid;
+      mfDirty=false;closeModal(true);qqPend={id:'t-qq'};const fd={id:'t-d',date:today(),partNo:'QP-10299'};o.lab=qqAfterDefect(fd);o.linked=fd.qrqcId==='t-qq'&&r.defectIds.includes('t-d');
+      issPend=null;db.qrqcs=db.qrqcs.filter(x=>x!==r);db.issues=db.issues.filter(x=>x!==i);go('home');return o}""")
+    ok(v["recv"] == "100,50", f"회수 나눠 받기 → 받은 달마다 COPQ 회수 ({v['recv']})")
+    ok(v["out"].startswith("50,2,true,"), f"회수 줄: 빈 금액 줄은 빼고 · 날짜 비우면 오늘 · 합계 저장 ({v['out']})")
+    ok(v["links"] == 1 and v["st"] == "분류 완료", f"이슈에 이어진 신속대응 → 후속 건 · 진행 중이면 분류 완료 ({v})")
+    ok(v["form"] == "QP-10299" and v["pend"] == "t-qq|t-i2", f"신속대응 → 불량 등록 창 (품번 채움 · 신속대응 · 이슈 연결 대기) ({v['pend']})")
+    ok(v["lab"] == "신속대응 QQ-T" and v["linked"], "불량 저장 → 신속대응과 서로 연결")
     # 정리: 검사 기록 · 불량 · 주기를 지워 다른 시험에 영향 없게
     A.evaluate("""async () => {window.askConfirm=async()=>true;const d=db.defects.find(x=>x.source==='정기검사');if(d){removeRec('defects',d.id)}
       inspAll().slice().forEach(r=>removeRec('inspections',r.id));const p=partByNo('QP-10299');p.inspCycle='';touch(p);save();go('home')}""")

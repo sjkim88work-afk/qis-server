@@ -9,14 +9,14 @@ async function ncrFromDefect(id, extra = []) {
   // 같은 이슈에서 나온 다른 불량에 진행 중인 NCR 이 있으면 — 그 NCR 에 이 불량을 묶을지, 새 NCR 을 발행할지 물음 (같은 건으로 NCR 이 여러 장 생기는 것을 막음)
   {
     const is = !d.ncrId && d.issueId && typeof issById === 'function' ? issById(d.issueId) : null;
-    const ns = is
-      ? issLinks(is)
-          .ns.filter((n) => ncrStatus(n) !== '종결' && (!d.supplierId || !n.supplierId || n.supplierId === d.supplierId))
-          .sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''))
-      : [];
+    // 같은 이슈의 NCR + 같은 품번 · 협력사의 진행 중 NCR (정기검사 재검사 불합격 등으로 같은 문제에 NCR 이 또 생기지 않게)
+    const same = !d.ncrId && d.partNo && d.supplierId ? db.ncrs.filter((n) => n.partNo === d.partNo && n.supplierId === d.supplierId) : [];
+    const ns = [...new Set([...(is ? issLinks(is).ns : []), ...same])]
+      .filter((n) => ncrStatus(n) !== '종결' && (!d.supplierId || !n.supplierId || n.supplierId === d.supplierId))
+      .sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || ''));
     if (ns.length) {
       const r = await askConfirm({
-        title: `같은 이슈(${is.no})에 진행 중인 NCR이 있습니다`,
+        title: is ? `같은 이슈(${is.no})에 진행 중인 NCR이 있습니다` : `같은 품번 · 협력사에 진행 중인 NCR이 있습니다`,
         msg: '같은 건이면 기존 NCR에 이 불량을 연결하세요. 다른 건이면 새 NCR을 발행하세요.',
         items: ns.map(
           (n) =>

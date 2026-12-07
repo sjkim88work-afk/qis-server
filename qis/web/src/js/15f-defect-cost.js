@@ -2,6 +2,7 @@
 function costInit(d, inForm) {
   curCosts = JSON.parse(JSON.stringify(d.costs || []));
   curClaim = JSON.parse(JSON.stringify(d.claim || {}));
+  if (!Array.isArray(curClaim.recvs)) curClaim.recvs = curClaim.recvAmt || curClaim.recvDate ? [{ date: curClaim.recvDate || '', amt: curClaim.recvAmt }] : [];
   curBase = JSON.parse(JSON.stringify(d.costBase || {}));
   costCtx = inForm ? null : d;
   renderCostBox();
@@ -85,10 +86,18 @@ function claimOut() {
     ['reqDate', 'reqAmt', 'agreeAmt', 'agreeDate', 'recvDate', 'recvAmt', 'memo', 'disputeReason', 'waiveReason'].some((k) =>
       String(c[k] || '').trim(),
     ) ||
+    (c.recvs || []).some((x) => num(x.amt) > 0) ||
     c.dispute ||
     c.waive;
   if (!has) return undefined;
   const o = { ...c };
+  // 회수 줄: 금액이 있는 줄만, 날짜를 비우면 오늘 (회수가 엉뚱한 달 COPQ 로 가지 않게). 합계 · 마지막 날짜를 recvAmt · recvDate 로
+  if (Array.isArray(c.recvs)) {
+    o.recvs = c.recvs.filter((x) => num(x.amt) > 0).map((x) => ({ date: x.date || today(), amt: num(x.amt) }));
+    o.recvAmt = o.recvs.length ? o.recvs.reduce((a, x) => a + x.amt, 0) : '';
+    o.recvDate = o.recvs.length ? o.recvs.map((x) => x.date).sort().pop() : '';
+    if (!o.recvs.length) delete o.recvs;
+  }
   ['reqAmt', 'agreeAmt', 'recvAmt'].forEach((k) => (o[k] = o[k] === '' || o[k] == null ? '' : num(o[k])));
   return o;
 }
@@ -193,8 +202,14 @@ function renderCostBox() {
     }<input type="number" min="0" value="${esc(c.reqAmt)}" oninput="setClaim('reqAmt',this.value)"></label>
     <label>합의액 (원)<input type="number" min="0" value="${esc(c.agreeAmt)}" oninput="setClaim('agreeAmt',this.value)"></label>
     <label>합의일<input type="date" value="${esc(c.agreeDate)}" onchange="setClaim('agreeDate',this.value)"></label>
-    <label>회수일<input type="date" value="${esc(c.recvDate)}" onchange="setClaim('recvDate',this.value)"></label>
-    <label>회수액 (원)<input type="number" min="0" value="${esc(c.recvAmt)}" oninput="setClaim('recvAmt',this.value)"></label>
+    <div class="full"><div style="font-size:12px;color:var(--muted)">회수 <span style="font-size:11px">(나눠 받으면 줄을 더하세요 — 받은 달마다 COPQ 회수에 들어갑니다)</span></div>${(c.recvs || [])
+      .map(
+        (x, i) =>
+          `<div class="row" style="gap:6px;margin-top:4px"><input type="date" value="${esc(x.date)}" onchange="setRecv(${i},'date',this.value)" aria-label="회수일"><input type="number" min="0" value="${esc(
+            x.amt,
+          )}" oninput="setRecv(${i},'amt',this.value)" placeholder="회수액 (원)" aria-label="회수액" style="flex:1"><button type="button" class="b s" onclick="delRecv(${i})" aria-label="회수 줄 삭제">삭제</button></div>`,
+      )
+      .join('')}<button type="button" class="b s" style="margin-top:4px" onclick="addRecv()">+ 회수 줄</button></div>
     <label>회수 방법<select onchange="setClaim('method',this.value)">${opts(['입금', '상계', '대체품', '기타'], c.method, true)}</select></label>
     <label>메모<input value="${esc(c.memo)}" placeholder="공문 번호 등" oninput="setClaim('memo',this.value)"></label>
     <label class="row" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" ${c.dispute ? 'checked' : ''} onchange="setClaim('dispute',this.checked);renderCostBox()"> 협력사 이의 제기</label>
@@ -209,6 +224,25 @@ function claimBadge() {
   return st
     ? `<span class="bg ${CLAIM_CLS[st]}">${st}</span>${o ? ` <span class="bg bad">미회수 ${won(o)}원</span>` : ''}`
     : '<span class="bg mut">미청구</span>';
+}
+function setRecv(i, k, v) {
+  const r = (curClaim.recvs || [])[i];
+  if (!r) return;
+  r[k] = v;
+  mfDirty = true;
+  const e = $('#clmSt');
+  if (e) e.innerHTML = claimBadge();
+}
+function addRecv() {
+  curClaim = curClaim || {};
+  (curClaim.recvs = curClaim.recvs || []).push({ date: today(), amt: '' });
+  mfDirty = true;
+  renderCostBox();
+}
+function delRecv(i) {
+  (curClaim.recvs || []).splice(i, 1);
+  mfDirty = true;
+  renderCostBox();
 }
 function setClaim(k, v) {
   curClaim = curClaim || {};

@@ -111,8 +111,18 @@ function claimStatus(d) {
 }
 const recvOf = (d) => num(d.claim?.recvAmt);
 const recvDateOf = (d) => d.claim?.recvDate || d.claim?.agreeDate || d.claim?.reqDate || d.date || '';
-const recvIn = (d, pre) => (recvDateOf(d).startsWith(pre) ? recvOf(d) : 0);
+// 회수를 나눠 받았으면(claim.recvs) 받은 달마다 따로 셈. recvAmt · recvDate 는 합계 · 마지막 회수일로 함께 저장됨 (예전 기록 · 내보내기와 맞춤)
+const recvRows = (d) => (Array.isArray(d.claim?.recvs) ? d.claim.recvs : []);
+const recvIn = (d, pre) =>
+  recvRows(d).length
+    ? recvRows(d)
+        .filter((x) => (x.date || '').startsWith(pre))
+        .reduce((a, x) => a + num(x.amt), 0)
+    : recvDateOf(d).startsWith(pre)
+      ? recvOf(d)
+      : 0;
 function outstanding(d) {
+  if (d.resp && !['협력사', '공동'].includes(d.resp)) return 0; // 귀책이 사내 · 원인 불명으로 바뀐 건의 청구는 미회수로 세지 않음
   const st = claimStatus(d);
   if (!['청구', '합의', '이의', '일부회수'].includes(st)) return 0;
   const c = d.claim;

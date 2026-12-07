@@ -28,10 +28,10 @@ def run(c):
       await ncrFromDefect(d2.id);await wait(250);out.link={ok:asked[0]&&asked[0].ok,alt:asked[0]&&asked[0].alt,t:document.querySelector('#mt').textContent,cur:ncrCurId===n.id,in:curLinks.includes(d2.id),dirty:mfDirty,saved:(n.defectIds||[]).includes(d2.id)};mfDirty=false;closeModal(true);
       ans=false;asked=[];await ncrFromDefect(d2.id);await wait(200);out.cancel=document.querySelector('#modal').classList.contains('on');
       ans='alt';asked=[];await ncrFromDefect(d2.id);await wait(250);out.alt={newNcr:ncrCurId===null&&document.querySelector('#modal').classList.contains('on'),in:curLinks.includes(d2.id)&&curLinks.length===1};mfDirty=false;closeModal(true);
-      // 이슈가 다르면 묻지 않음
-      d2.issueId='';asked=[];ans=true;await ncrFromDefect(d2.id);await wait(250);out.other={asked:asked.length,newNcr:ncrCurId===null};mfDirty=false;closeModal(true);
+      // 이슈도 다르고 같은 품번 · 협력사의 진행 중 NCR 도 없으면 묻지 않음
+      d2.issueId='';d2.partNo='ZZ-NONE-1';asked=[];ans=true;await ncrFromDefect(d2.id);await wait(250);out.other={asked:asked.length,newNcr:ncrCurId===null};mfDirty=false;closeModal(true);
       window.askConfirm=o0;d.issueId=iss0;db.defects=db.defects.filter(x=>x!==d2);db.issues=db.issues.filter(x=>x!==i);state.issRoute='';out.no=n.no;return out}""")
-    ok(r["keys"] == "defect,rca,close" and r["btns"] == "불량 등록,RCA 요청,종결", f"이슈 처리 방향: 불량 등록 · RCA 요청 · 종결만 ({r['btns']})")
+    ok(r["keys"] == "defect,qrqc,rca,close" and r["btns"] == "불량 등록,신속대응,RCA 요청,종결", f"이슈 처리 방향: 불량 등록 · 신속대응 · RCA 요청 · 종결 ({r['btns']})")
     ok(r["cta"] == "불량 등록 창 열기" and r["guide"], "이슈: FAR · NCR 은 불량 등록 뒤에 한다고 안내")
     ok("불량 등록" in r["form"]["t"] and r["form"]["part"] and r["form"]["pend"], "이슈 → 불량 등록 창이 이슈 내용으로 열림")
     ok(r["after"]["linked"] and "불량 등록" in r["after"]["log"] and not r["after"]["modal"], f"불량 저장 → 이슈에 연결 · FAR/NCR 창을 바로 열지 않음 ({r['after']['log']})")

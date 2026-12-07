@@ -286,6 +286,8 @@ function editInv(id, focus, stage) {
   <div class="fg">
     <label>귀책 판정<select name="inv_verdict" onchange="invVerdictI()">${opts(VERDICTS, iv.verdict, true)}</select></label>
     <label>판정일<input type="date" name="inv_verdictDate" value="${esc(iv.verdictDate)}"></label>
+    <label>원인 품번 <span style="font-size:11px">(협력사 귀책이면 필요)</span><input name="cause_partNo" data-combo="parts" autocomplete="off" value="${esc(d.partNo)}" placeholder="품번 · 품명으로 검색" onchange="invCausePart()"></label>
+    <label>원인 협력사<select name="cause_sup">${supOpts(d.supplierId, '협력사 미지정')}</select></label>
     <label id="shareL" style="${
       iv.verdict === '공동' ? '' : 'display:none'
     }">협력사 부담 비율 (%)<input type="number" min="0" max="100" name="inv_share" value="${esc(iv.share)}" placeholder="합의 비율"></label>
@@ -326,8 +328,13 @@ function invVerdictI() {
   if (v && !f.inv_verdictDate.value) f.inv_verdictDate.value = today();
   const sl = $('#shareL');
   if (sl) sl.style.display = v === '공동' ? '' : 'none';
-  const d = db.defects.find((x) => x.id === invCurId);
-  if (v === '협력사' && d && !d.partNo) toast('협력사 귀책 — 불량에 원인 품번을 지정해야 NCR을 발행할 수 있습니다');
+  if (v === '협력사' && !String(f.cause_partNo?.value || '').trim()) toast('협력사 귀책 — 원인 품번을 지정해야 NCR을 발행할 수 있습니다');
+}
+// 원인 품번을 고르면 그 부품의 협력사로 맞춤
+function invCausePart() {
+  const f = $('#mf'),
+    p = partByNo(String(f.cause_partNo.value || '').trim());
+  if (p && p.supplierId) f.cause_sup.value = p.supplierId;
 }
 function saveInv(id, keep) {
   const d = db.defects.find((x) => x.id === id);
@@ -347,6 +354,19 @@ function saveInv(id, keep) {
     toast('공동 귀책은 협력사 부담 비율을 입력하세요');
     return false;
   }
+  // FAR 창에서 정한 원인 품번 · 협력사를 불량에 반영 (불량 창을 다시 열지 않게)
+  const cpn = String(o.cause_partNo ?? d.partNo ?? '').trim();
+  if (o.cause_partNo !== undefined && cpn !== (d.partNo || '')) {
+    const p = partByNo(cpn);
+    d.partNo = cpn;
+    if (p) {
+      d.partName = p.name || d.partName || '';
+      if (p.model) d.model = p.model;
+    }
+  }
+  if (o.cause_sup !== undefined && o.cause_sup !== (d.supplierId || '')) d.supplierId = o.cause_sup;
+  delete o.cause_partNo;
+  delete o.cause_sup;
   const prev = (d.inv || {}).verdict || '';
   if (iv.verdict) {
     if (!iv.verdictDate) iv.verdictDate = today();

@@ -18,14 +18,18 @@ function dashGo(k) {
   const A = {
     defM: () => D({ from: m + '-01', to: monthEnd(m) }),
     sevA: () => D({ from: m + '-01', to: monthEnd(m), sev: 'A' }),
-    copq: () => go('copq'),
+    copq: () => {
+      state.copqYear = m.slice(0, 4); // 대시보드에서 보던 달의 연도로
+      go('copq');
+    },
     ncrOpen: () => N('open'),
     replyLate: () => N('replyLate'),
     verifyLate: () => N('verifyLate'),
     inv: () => D({ status: 'inv' }),
     ncrRec: () => D({ status: 'ncrRec' }),
     late: () => {
-      state.pf = { ...(state.pf || { kind: '', owner: '', stale: '', sup: '', sort: 'stale' }), late: '1' };
+      // 진행 현황에 남아 있던 필터(종결 보기 · 정체 · 협력사 · 검색)를 풀어야 지연 건이 모두 보임
+      state.pf = { sort: 'stale', ...(state.pf || {}), late: '1', done: false, stale: '', sup: '', kind: '', owner: '', q: '', sel: null, hk: '' };
       go('prog');
     },
   };
@@ -266,7 +270,7 @@ function renderDash() {
       ms.map((x) => x.slice(2).replace('-', '.')),
       [{ name: '수량', values: byM.map((a) => sum(a, 'qty')), color: '#3a4252' }],
     )}</div>
-    <div class="card"><h3>${m} 협력사별 불량 수량 (파레토)</h3>${pareto(supMap, '개')}</div>
+    <div class="card"><h3>${m} 협력사별 불량 수량 (파레토 · 귀책 무관 전체)<span class="sp"></span><button class="b s noprint" onclick="state.supFrom='${m}-01';state.supTo=monthEnd('${m}');go('sup')" title="협력사 품질을 이 달 기간으로 엶">협력사 품질</button></h3>${pareto(supMap, '개')}</div>
     <div class="card"><h3>${m} 불량유형별 건수 (파레토)</h3>${pareto(typeMap, '건')}</div>
     ${
       ds.some((d) => d.fgNo || d.fgName)

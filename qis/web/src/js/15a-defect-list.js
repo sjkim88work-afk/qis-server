@@ -108,6 +108,8 @@ function actCell(d) {
       `czFromDefect('${d.id}')`,
       r === '협력사' ? '수입검사에서 왜 못 걸렀는지 사내 유출 원인 분석' : '사내 원인분석 요청',
     );
+  // 구상 — 협력사 · 공동 귀책이고 비용이 있는데 청구 전이면 할 일로 (완료된 불량도)
+  if (needClaim(d)) todo('구상 청구', `openCost('${d.id}')`, `실패비용 ${won(costTotal(d))}원 — 협력사에 청구`, done);
   // 다음 할 일: 권장(hot) 이 먼저. 한 개만 버튼으로 보이고 나머지는 ⋯ 안에
   T.sort((a, b) => (b.hot ? 1 : 0) - (a.hot ? 1 : 0));
   const btn = (t, cls) => `<button class="b s ${cls}" onclick="${t.on}" title="${esc(t.title || '')}">${t.label}</button>`;

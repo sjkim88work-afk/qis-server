@@ -78,9 +78,15 @@ function dashReport() {
     .filter((x) => x.cnt || x.open)
     .slice(0, 10);
   const top = [...ds].sort((a, b) => num(b.qty) - num(a.qty)).slice(0, 10);
+  // 지연 · 미종결 숫자는 그 달 말이 아니라 출력하는 날 기준으로만 계산됨 — 지난달 보고서면 그렇게 밝힘
+  const nowTag = m < today().slice(0, 7) ? ' (출력일 현재)' : '';
   const acts = [
     ...replyLate.map((x) => ['회신 지연', x.n.no, supName(x.n.supplierId), `기한 ${x.n.dueDate}`]),
     ...verLate.map((x) => ['유효성 지연', x.n.no, supName(x.n.supplierId), `기한 ${x.n.verifyDue}`]),
+    // NCR 밖의 지연(불량 · RCA · 정기검사)도 진행 현황과 같은 기준으로
+    ...progCases()
+      .filter((c) => c.kind !== 'ncr' && c.late.length)
+      .map((c) => ['기한 지연', `${progKind(c.kind)} ${c.title || ''}`.trim(), c.sup || '', c.late.map((x) => `${x.l} D+${x.n}`).join(', ')]),
     ...recs.map((d) => ['NCR 권고', `${d.date} ${d.partName || d.partNo}`, supName(d.supplierId), ncrReasons(d).join(', ')]),
   ];
   const lbl = ms.map((x) => x.slice(2).replace('-', '.'));
@@ -103,9 +109,9 @@ function dashReport() {
     <div><span>불량 건수</span><b>${ds.length}</b><span>전월 ${pds.length} / ${dl(ds.length, pds.length)}</span></div>
     <div><span>불량 수량</span><b>${sum(ds, 'qty').toLocaleString()}</b><span>전월 ${sum(pds, 'qty').toLocaleString()} / ${dl(sum(ds, 'qty'), sum(pds, 'qty'))}</span></div>
     <div><span>실패비용(COPQ)</span><b>${won(cost)}원</b><span>회수 ${won(rec)}원 (${cost ? Math.round((rec / cost) * 100) : 0}%)</span></div>
-    <div class="${open.length ? 'w' : ''}"><span>미종결 NCR</span><b>${open.length}</b><span>당월 발행 ${nNew} / 종결 ${nClose}</span></div>
-    <div class="${replyLate.length ? 'r' : ''}"><span>대책서 회신 지연</span><b>${replyLate.length}</b><span>회신 기한 (8D ${num(S.reply8D) || 7}일 · 간이 ${num(S.replySimple) || 5}일) 기준</span></div>
-    <div class="${verLate.length ? 'r' : ''}"><span>유효성 검증 지연</span><b>${verLate.length}</b><span>승인 후 D+${S.verifyDays}</span></div>
+    <div class="${open.length ? 'w' : ''}"><span>미종결 NCR${nowTag}</span><b>${open.length}</b><span>당월 발행 ${nNew} / 종결 ${nClose}</span></div>
+    <div class="${replyLate.length ? 'r' : ''}"><span>대책서 회신 지연${nowTag}</span><b>${replyLate.length}</b><span>회신 기한 (8D ${num(S.reply8D) || 7}일 · 간이 ${num(S.replySimple) || 5}일) 기준</span></div>
+    <div class="${verLate.length ? 'r' : ''}"><span>유효성 검증 지연${nowTag}</span><b>${verLate.length}</b><span>승인 후 D+${S.verifyDays}</span></div>
     <div class="${recs.length ? 'w' : ''}"><span>NCR 권고 미발행</span><b>${recs.length}</b><span>최근 90일</span></div>
     <div><span>순손실 (COPQ−회수)</span><b>${won(cost - rec)}원</b><span>전월 ${won(pcost - prec)}원</span></div>
   </div>
@@ -129,12 +135,12 @@ function dashReport() {
   <div class="sec"><h2>3. 추이 및 파레토</h2><div class="g">
     <div><h3>월별 불량 건수 (12개월)</h3>${barChart(lbl, [{ name: '건수', values: byM.map((a) => a.length), color: '#007A78' }], { h: 200 })}</div>
     <div><h3>월별 불량 수량 (12개월)</h3>${barChart(lbl, [{ name: '수량', values: byM.map((a) => sum(a, 'qty')), color: '#5b8def' }], { h: 200 })}</div>
-    <div><h3>협력사별 불량 수량</h3>${pareto(supMap, '개')}</div>
+    <div><h3>협력사별 불량 수량 (귀책 무관 전체)</h3>${pareto(supMap, '개')}</div>
     <div><h3>불량유형별 건수</h3>${pareto(typeMap, '건')}</div></div></div>
   <div class="sec"><h2>4. 협력사별 현황 (${m})</h2>${
     st.length
       ? `<table><tr><th>협력사</th><th class="n">건수</th><th class="n">A등급</th><th class="n">불량수량</th><th class="n">입고수량</th>
-        <th class="n">PPM</th><th>등급</th><th class="n">NCR(미종결)</th><th class="n">COPQ(원)</th><th class="n">회수(원)</th></tr>
+        <th class="n">PPM</th><th>등급</th><th class="n">NCR(미종결)</th><th class="n">COPQ(전체 귀책, 원)</th><th class="n">회수(원)</th></tr>
     ${st
       .map(
         (x) =>
@@ -161,7 +167,7 @@ function dashReport() {
       .join('')}</table>`
       : '<div>해당 월 불량 없음</div>'
   }</div>
-  <div class="sec"><h2>6. 조치 필요 항목</h2>${
+  <div class="sec"><h2>6. 조치 필요 항목${nowTag}</h2>${
     acts.length
       ? `<table><tr><th>구분</th><th>대상</th><th>협력사</th><th>내용</th></tr>${acts
           .slice(0, 20)

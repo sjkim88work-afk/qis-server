@@ -56,10 +56,17 @@ function inspState(p) {
   if (diffDays(t, due) <= INSP_SOON) return 'soon';
   return 'ok';
 }
-// 다음 할 일: 불합격이면 재검사(불합격 날부터 바로), 아니면 주기에 따른 다음 검사
+// 불합격 기록 → 연결된 불량의 NCR
+const inspNcrOf = (r) => {
+  const d = r && r.defectId && db.defects.find((x) => x.id === r.defectId);
+  return d ? (d.ncrId && db.ncrs.find((n) => n.id === d.ncrId)) || db.ncrs.find((n) => (n.defectIds || []).includes(d.id)) || null : null;
+};
+// 다음 할 일: 불합격이면 재검사 — NCR 이 있으면 협력사 대책을 기다려 그 검증 기한(없으면 회신 기한)에, 없으면 불합격 날부터 바로. 아니면 주기에 따른 다음 검사
 const inspNext = (p) => {
   const l = inspLast(p);
-  return l && l.result === '불합격' ? { next: '재검사', nextDate: l.date } : { next: '정기검사', nextDate: inspDue(p) };
+  if (!l || l.result !== '불합격') return { next: '정기검사', nextDate: inspDue(p) };
+  const n = inspNcrOf(l);
+  return { next: '재검사', nextDate: (n && ncrStatus(n) !== '종결' && (n.verifyDue || n.dueDate)) || l.date };
 };
 const INSP_ST = { late: ['bad', '지연'], ng: ['bad', '불합격 · 재검사'], none: ['warn', '미검사'], soon: ['warn', '도래'], ok: ['ok', '정상'] };
 const INSP_ORD = { late: 0, ng: 1, none: 2, soon: 3, ok: 4 };
@@ -421,6 +428,7 @@ async function saveInsp(id) {
     attStore(newRecs, '성적서');
   }
   const result = inspResultOf(items);
+  const before = id ? null : inspLast(p); // 새 검사 직전의 최근 기록 — 불합격 뒤 재검사인지 보려고
   let r;
   if (id) {
     r = inspById(id);
@@ -447,6 +455,13 @@ async function saveInsp(id) {
   closeModal(true);
   render();
   toast(`${inspPartLabel(p)} 정기검사 ${result}${result === '합격' ? ` — 다음 예정일 ${inspDue(p)}` : ' — 재검사가 필요합니다'}`);
+  // 불합격 뒤 재검사 합격 — 그 불합격의 NCR 이 아직 열려 있으면 유효성 검증으로 이어 줌
+  const bn = before && before.result === '불합격' && result === '합격' ? inspNcrOf(before) : null;
+  if (bn && ncrStatus(bn) !== '종결')
+    offerAction(`재검사 합격 — ${bn.no} 유효성 검증을 입력하세요`, 'NCR 유효성 검증', () => {
+      editNcr(bn.id);
+      ncrTab('c');
+    });
   if (result === '불합격' && !r.defectId && (await askConfirm({ title: '불량 등록', msg: '불합격 내용을 불량으로 등록할까요?', items: [esc(inspPartLabel(p)), esc(inspFailText(r))].filter(Boolean), ok: '불량 등록' })))
     inspToDefect(r.id);
 }
@@ -461,8 +476,10 @@ function inspToDefect(id) {
   const r = inspById(id),
     p = r && partByNo(r.partNo);
   if (!r || !p || r.result !== '불합격' || r.defectId) return;
-  inspPend = { id: r.id };
+  const it = inspItems(r),
+    chem = it.hm.s === '불합격' || it.mat.s === '불합격'; // 재질 · 중금속 불합격은 법규 · 안전 영향 — 심각도 영향도를 최고로
   editDefect(null, null, {
+    ...(chem ? { sev: { impact: 4 } } : {}),
     date: r.date,
     source: '정기검사',
     partNo: p.partNo,
@@ -473,23 +490,36 @@ function inspToDefect(id) {
     owner: r.inspector || czMe(),
     resp: '협력사',
   });
+  inspPend = { id: r.id };
 }
 function inspAfterDefect(d) {
   const ip = inspPend;
   inspPend = null;
-  if (!ip) return;
+  if (!ip) return '';
   const r = inspById(ip.id);
-  if (!r) return;
+  if (!r) return '';
   r.defectId = d.id;
   touch(r);
   save();
-  toast('불량을 정기검사 기록에 연결했습니다');
+  return '정기검사 기록';
 }
 async function delInsp(id) {
   const r = inspById(id);
   if (!r) return;
   const ph = inspAllDocs(r);
-  if (!(await askConfirm({ title: '검사 기록을 삭제할까요?', items: [`${esc(r.partNo)} · ${esc(r.date)} · ${esc(r.result)}`, ph.length ? `첨부 ${ph.length}개 함께 삭제` : ''].filter(Boolean) })))
+  const ld = r.defectId && db.defects.find((x) => x.id === r.defectId),
+    ln = inspNcrOf(r);
+  if (
+    !(await askConfirm({
+      title: '검사 기록을 삭제할까요?',
+      items: [
+        `${esc(r.partNo)} · ${esc(r.date)} · ${esc(r.result)}`,
+        ph.length ? `첨부 ${ph.length}개 함께 삭제` : '',
+        ld ? `연결된 불량 ${esc(defLabel(ld))}${ln ? ` · NCR ${esc(ln.no)}` : ''} — 불량 · NCR 은 지워지지 않고 남습니다` : '',
+        r.result === '불합격' ? '이 불합격 기록을 지우면 정기검사 상태가 이전 검사 기준으로 돌아갑니다' : '',
+      ].filter(Boolean),
+    }))
+  )
     return;
   const snap = await takeSnap(ph);
   attDrop(ph);

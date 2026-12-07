@@ -173,30 +173,44 @@ function renderNcrCost() {
   const cat = {};
   let tot = 0,
     req = 0,
-    recv = 0;
+    recv = 0,
+    os = 0;
   ds.forEach((d) => {
     (d.costs || []).forEach((c) => {
       cat[c.cat || '기타'] = (cat[c.cat || '기타'] || 0) + num(c.amt);
       tot += num(c.amt);
     });
-    if (d.claim) {
+    if (d.claim && !d.claim.waive) {
+      // 미회수는 COPQ · 대시보드와 같은 기준(outstanding) — 포기한 건은 빼고, 더 받은 건이 다른 건의 미회수를 덮지 않게
       req += num(d.claim.agreeAmt || d.claim.reqAmt);
       recv += num(d.claim.recvAmt);
+      os += outstanding(d);
     }
   });
   const rows = COST_CATS.filter((k) => cat[k])
     .map((k) => `<tr><td>${esc(k)}</td><td class="n">${won(cat[k])} 원</td></tr>`)
     .join('');
+  // 불량별 비용 · 구상 입력 창으로 바로 (불량 관리로 돌아가지 않게)
+  const per = RO
+    ? ''
+    : `<div style="display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px">${ds
+        .map(
+          (d) =>
+            `<div><a class="lk" onclick="routeGo(&quot;openCost('${d.id}')&quot;)">${esc(defLabel(d))}</a> <span class="muted">${costTotal(d) ? won(costTotal(d)) + '원' : '비용 없음'}${
+              claimStatus(d) ? ' · 구상 ' + esc(claimStatus(d)) : needClaim(d) ? ' · 구상 청구 전' : ''
+            }</span></div>`,
+        )
+        .join('')}<div class="muted" style="font-size:12px">불량을 누르면 비용 · 구상 입력 창이 열립니다</div></div>`;
   box.innerHTML =
     tot || req
       ? `<div class="tw" style="max-width:420px"><table><tbody>${rows}<tr><th>합계</th><th class="n">${won(tot)} 원</th></tr>${
           req
             ? `<tr><td>구상 청구(합의)</td><td class="n">${won(req)} 원</td></tr><tr><td>회수</td><td class="n">${won(recv)} 원${
-                req > recv ? ` <span class="bg warn">미회수 ${won(req - recv)}</span>` : ''
+                os ? ` <span class="bg warn">미회수 ${won(os)}</span>` : ''
               }</td></tr>`
             : ''
-        }</tbody></table></div>`
-      : `<div class="muted" style="font-size:13px">연결된 불량 ${ds.length}건에 입력된 비용이 없습니다.</div>`;
+        }</tbody></table></div>${per}`
+      : `<div class="muted" style="font-size:13px">연결된 불량 ${ds.length}건에 입력된 비용이 없습니다.</div>${per}`;
 }
 function refreshLinks() {
   const box = $('#linkBox');
@@ -245,7 +259,8 @@ function refreshLinks() {
 }
 function saveNcr(id) {
   const o = gather(),
-    S = db.settings;
+    S = db.settings,
+    wasClosed = !!id && ncrStatus(db.ncrs.find((x) => x.id === id) || {}) === '종결';
   if (tl.kind === 'ncr' && ((document.getElementById('lgText') || {}).value || '').trim()) {
     if (!tlPushDraft()) {
       ncrTab('d');
@@ -412,10 +427,20 @@ function saveNcr(id) {
   closeModal(true);
   if (state.tab !== 'ncr' && state.tab !== 'case' && !id) {
     state.tab = 'ncr';
+    state.issId = null; // 이슈에서 이어 발행했으면 NCR 목록 위에 이슈 창이 다시 뜨지 않게
   }
   render();
   toast(`${n.no} 저장됨 (상태: ${ncrStatus(n)})`);
+  if (!wasClosed && ncrStatus(n) === '종결') ncrAfterClose(n);
   return n.id;
+}
+// NCR 종결 직후 — 연결된 불량이 아직 안 끝났으면 그것을, 다 끝났으면 이슈 종결을 안내 (상위 기록이 열린 채 잊히지 않게)
+function ncrAfterClose(n) {
+  const ds = db.defects.filter((d) => d.ncrId === n.id || (n.defectIds || []).includes(d.id)),
+    od = ds.find((d) => !isDone(d));
+  if (od) return offerAction(`${n.no} 종결 · 불량 ${defLabel(od)} 은 아직 ‘${defStage(od).label}’`, '불량 열기', () => editDefect(od.id));
+  const iss = (db.issues || []).find((i) => issCloseWait(i) && ds.some((d) => d.issueId === i.id || (i.defectIds || []).includes(d.id)));
+  if (iss) offerAction(`${n.no} 종결 · ${iss.no} 이슈의 후속 건이 모두 끝남`, '이슈 종결', () => issOpen(iss.id));
 }
 async function delNcr(id) {
   const n = db.ncrs.find((x) => x.id === id);
