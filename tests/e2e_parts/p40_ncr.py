@@ -39,6 +39,13 @@ def run(c):
     ok(r["hint"] and r["dueHidden"], "단순 통보: NCR 창에 검증 불필요 안내 · 검증 기한 칸 숨김")
     ok(r["s2"] == "검증 무효", "단순 통보: 재발은 무효(재발)로 기록할 수 있음")
     ok(r["s3"] == "승인(검증대기)" and r["late3"], "8D NCR 은 유효성 검증을 그대로 요구")
+    # NCR 목록의 차종 열: 연결 불량의 차종, 없으면 부품이 들어가는 차종
+    r = A.evaluate("""() => {mfDirty=false;closeModal(true);state.tab='ncr';render();
+      const th=[...document.querySelectorAll('#ntab thead th')].map(t=>t.textContent.trim()),n={defectIds:['t-ncrm']},p=db.parts[0];
+      db.defects.push({id:'t-ncrm',model:'ZZ9'});const a=ncrModels(n).join();db.defects.pop();
+      const b=p?ncrModels({partNo:p.partNo}).join()===inspModelsOf(p).join():true;
+      return {h:th.some(t=>t.startsWith('차종'))&&th.findIndex(t=>t.startsWith('차종'))===th.findIndex(t=>t.startsWith('부품'))+1,a,b}}""")
+    ok(r["h"] and r["a"] == "ZZ9" and r["b"], f"NCR 목록: 부품 옆 차종 열 · 연결 불량 차종 우선 ({r})")
     # NCR 목록의 단계 단추: 그 단계 화면만 열림 (단계 전환 줄 없음) · 통보서 단추 없음
     r = A.evaluate("""() => {mfDirty=false;closeModal(true);state.tab='ncr';render();
       const n=db.ncrs.find(x=>x.reqType!=='단순 통보')||db.ncrs[0],row=[...document.querySelectorAll('#ntab tbody tr')][0],btn=[...row.querySelectorAll('td:last-child button')].map(b=>b.textContent.trim()).join(',');

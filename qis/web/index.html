@@ -10996,11 +10996,19 @@ function ncrAddDefect(nid, did) {
 }
 // NCR 목록 정렬 기준 (열 제목 클릭) — 상태는 진행 순서대로
 const NCR_ST_ORD = ['미통보', '발행', '대책요청', '대책서 검토', '보완요청', '승인(검증대기)', '검증 무효', '종결'];
+// NCR 차종 — 연결 불량의 차종, 없으면 부품이 들어가는 차종(기준정보 + BOM). NCR 에 따로 저장하지 않음
+function ncrModels(n) {
+  const ms = [...new Set((n.defectIds || []).map((id) => (db.defects.find((x) => x.id === id) || {}).model).filter(Boolean))];
+  if (ms.length) return ms.sort(kcmp);
+  const p = n.partNo && db.parts.find((x) => x.partNo === n.partNo);
+  return p ? inspModelsOf(p) : [];
+}
 const NCR_G = {
   no: (n) => n.no || '',
   issue: (n) => n.issueDate || '',
   sup: (n) => supName(n.supplierId),
   part: (n) => n.partNo || '',
+  model: (n) => ncrModels(n).join(' '),
   title: (n) => n.title || '',
   type: (n) => n.reqType || '8D 보고서',
   status: (n) => NCR_ST_ORD.indexOf(ncrStatus(n)),
@@ -11028,7 +11036,7 @@ function filteredNcrs() {
       if (f.status === 'replyLate' && !fl.replyLate) return false;
       if (f.status === 'verifyLate' && !fl.verifyLate) return false;
       if (f.status && !['open', 'late', 'replyLate', 'verifyLate'].includes(f.status) && st !== f.status) return false;
-      return !q || [n.no, n.title, n.partNo, n.partName, supName(n.supplierId), n.owner].join(' ').toLowerCase().includes(q);
+      return !q || [n.no, n.title, n.partNo, n.partName, supName(n.supplierId), n.owner, ...ncrModels(n)].join(' ').toLowerCase().includes(q);
     })
     .sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || '') || (b.no || '').localeCompare(a.no || ''));
   return msState.ncr && msState.ncr.k ? msSort(L, msState.ncr, NCR_G) : L;
@@ -11219,7 +11227,7 @@ function ncrTable() {
     msState.ncr && msState.ncr.k
       ? ` · <a class="lk" onclick="msState.ncr={k:'',d:1};msSave();$('#ntab').innerHTML=ncrTable()">기본 정렬(최근 발행 순)로</a>`
       : ''
-  }</div><div class="tw"><table><thead><tr>${sth('ncr', 'no', 'NCR 번호')}${sth('ncr', 'issue', '발행일')}${sth('ncr', 'sup', '협력사')}${sth('ncr', 'part', '부품')}${sth('ncr', 'title', '제목')}${sth('ncr', 'status', '상태')}${sth('ncr', 'notify', '통보')}${sth('ncr', 'due', '회신 기한')}${sth('ncr', 'reply', '회신일')}${sth('ncr', 'verify', '유효성 기한')}${sth('ncr', 'links', '연결 불량', 'n')}${sth('ncr', 'owner', '담당')}<th class="noprint"></th></tr></thead><tbody>
+  }</div><div class="tw"><table><thead><tr>${sth('ncr', 'no', 'NCR 번호')}${sth('ncr', 'issue', '발행일')}${sth('ncr', 'sup', '협력사')}${sth('ncr', 'part', '부품')}${sth('ncr', 'model', '차종')}${sth('ncr', 'title', '제목')}${sth('ncr', 'status', '상태')}${sth('ncr', 'notify', '통보')}${sth('ncr', 'due', '회신 기한')}${sth('ncr', 'reply', '회신일')}${sth('ncr', 'verify', '유효성 기한')}${sth('ncr', 'links', '연결 불량', 'n')}${sth('ncr', 'owner', '담당')}<th class="noprint"></th></tr></thead><tbody>
   ${
     ns
       .map((n) => {
@@ -11227,7 +11235,7 @@ function ncrTable() {
           fl = ncrFlags(n);
         return `<tr class="${lateInfo('ncr', n).length ? 'late' : ''}"><td><a class="lk" onclick="editNcr('${n.id}',null,'${ncrModeDefault(n, n.id)}')"><b>${esc(n.no)}</b></a></td>
           <td>${esc(n.issueDate)}</td><td>${esc(supName(n.supplierId))}</td>
-            <td>${esc(n.partNo)}<br><span class="muted">${esc(n.partName)}</span></td><td>${esc(n.title)}<br><span class="bg ${
+            <td>${esc(n.partNo)}<br><span class="muted">${esc(n.partName)}</span></td><td>${ncrModels(n).map(esc).join('<br>')}</td><td>${esc(n.title)}<br><span class="bg ${
               (n.reqType || '8D 보고서') === '8D 보고서' ? 'inf' : 'mut'
             }">${esc(n.reqType || '8D 보고서')}</span>${n.basis ? ` <span class="bg inf">${esc(n.basis)}</span>` : ''}${
               n.repeatOf ? ` <span class="bg bad" title="이전 NCR ${esc(n.repeatOf)}">재발</span>` : ''
@@ -11268,7 +11276,7 @@ function ncrTable() {
     return b('issue', '발행 정보') + ' ' + (n.reqType === '단순 통보' ? '' : b('reply', '회신') + ' ') + b('verify', '검증');
   })()}</td></tr>`;
       })
-      .join('') || '<tr><td colspan="13" class="muted" style="text-align:center;padding:30px">조건에 맞는 NCR이 없습니다.</td></tr>'
+      .join('') || '<tr><td colspan="14" class="muted" style="text-align:center;padding:30px">조건에 맞는 NCR이 없습니다.</td></tr>'
   }
   </tbody></table></div>`;
 }
@@ -11300,7 +11308,7 @@ function renderNcr() {
       (t) => `<option ${t === f.type ? 'selected' : ''}>${t}</option>`,
     ).join('')}</select>
     <span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><span class="muted">발행일</span><input type="date" value="${esc(f.from)}" onchange="state.nf.from=this.value;$('#ntab').innerHTML=ncrTable()"> ~ <input type="date" value="${esc(f.to)}" onchange="state.nf.to=this.value;$('#ntab').innerHTML=ncrTable()"></span>
-    <input placeholder="검색 (번호·협력사·부품·제목·담당)" value="${esc(f.q)}" oninput="state.nf.q=this.value;deb(()=>{$('#ntab').innerHTML=ncrTable()})" style="width:220px">
+    <input placeholder="검색 (번호·협력사·부품·차종·제목·담당)" value="${esc(f.q)}" oninput="state.nf.q=this.value;deb(()=>{$('#ntab').innerHTML=ncrTable()})" style="width:220px">
     ${
       f.sup || f.type || f.from || f.to || f.q
         ? `<button class="b s" onclick="Object.assign(state.nf,{sup:'',type:'',from:'',to:'',q:''});render()">필터 해제</button>`
