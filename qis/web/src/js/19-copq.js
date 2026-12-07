@@ -7,6 +7,7 @@ function renderCopq() {
     if (d.date) yrs.add(d.date.slice(0, 4));
     (d.costs || []).forEach((c) => c.date && yrs.add(c.date.slice(0, 4)));
     if (d.claim?.recvDate) yrs.add(d.claim.recvDate.slice(0, 4));
+    recvRows(d).forEach((x) => x.date && yrs.add(x.date.slice(0, 4)));
   });
   const years = [...yrs].sort().reverse();
   const ms = Array.from({ length: 12 }, (_, i) => `${y}-${pad(i + 1)}`);

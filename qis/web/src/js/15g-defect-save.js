@@ -339,18 +339,18 @@ async function saveDefect(id) {
   save();
   closeModal(true);
   render();
+  // 정기검사 · 신속대응에서 연 창이면 연결 — 연결 안내는 심각도 안내에 붙여 한 번만 띄움 (따로 띄우면 앞의 안내가 덮임)
+  const linked = id ? [] : [inspAfterDefect(d), qqAfterDefect(d)].filter(Boolean),
+    lk = linked.length ? ` · ${linked.join(' · ')}에 연결` : '';
   if (!d.ncrId) {
     const v = sevOf(d),
       st = defStage(d);
-    toast(`심각도 ${v.grade} (${v.score}점) → ${st.label}`);
+    toast(`심각도 ${v.grade} (${v.score}점) → ${st.label}${lk}`);
     const rs = ncrReasons(d);
     if (rs.length && ['협력사', '공동'].includes(d.resp || '협력사') && !invOpen(d))
       offerAction(`${rs[0]} — NCR 발행 권고`, 'NCR 발행', () => ncrFromDefect(d.id));
-  }
-  if (!id) {
-    issAfterDefect(d);
-    inspAfterDefect(d);
-  }
+  } else if (lk) toast(`저장됨${lk}`);
+  if (!id) issAfterDefect(d);
   return d.id;
 }
 const logPhotoIds = (logs) => (logs || []).flatMap((l) => [...(l.photos || []), ...(l.hist || []).flatMap((h) => h.photos || [])]);

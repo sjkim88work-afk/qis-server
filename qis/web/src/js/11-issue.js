@@ -17,7 +17,7 @@ const ISS_KCLS = {
   '다시 열기': 'warn',
   기타: 'mut',
 };
-// 처리 방향 — 이슈 다음은 불량 등록 · RCA · 종결. FAR 요청과 NCR 발행은 불량 등록 뒤의 단계라 불량의 ‘다음 단계’에서 함
+// 처리 방향 — 이슈 다음은 불량 등록 · 신속대응 · RCA · 종결. FAR 요청과 NCR 발행은 불량 등록 뒤의 단계라 불량의 ‘다음 단계’에서 함
 const ISS_ROUTES = [
   {
     k: 'defect',
@@ -29,6 +29,13 @@ const ISS_ROUTES = [
       '저장하면 이 이슈의 후속 건으로 연결',
       'FAR 요청 · NCR 발행은 불량을 등록한 뒤 불량의 ‘다음 단계’에서 진행 (귀책 미정 → FAR 요청, 협력사 → NCR 발행)',
     ],
+  },
+  {
+    k: 'qrqc',
+    l: '신속대응',
+    w: '공정 문제를 봉쇄 → 교훈 반영까지 추적할 때',
+    cta: '신속대응 등록 창 열기',
+    m: ['신속대응 등록 창 — 이슈의 품목 · 발견 장소 · 현상이 채워짐', '저장하면 이 이슈의 후속 건으로 연결 · 신속대응에서 불량 등록도 이어서'],
   },
   {
     k: 'rca',
@@ -93,7 +100,8 @@ function issLinks(i) {
   const ds = (i.defectIds || []).map((x) => db.defects.find((d) => d.id === x)).filter(Boolean);
   const ns = [...new Set(ds.map((d) => d.ncrId).filter(Boolean))].map((x) => db.ncrs.find((n) => n.id === x)).filter(Boolean);
   const cs = [...new Set([...(i.caseIds || []), ...ds.map((d) => d.caseId).filter(Boolean)])].map((x) => czById('cases', x)).filter(Boolean);
-  return { ds, ns, cs, n: ds.length + cs.length };
+  const qs = (db.qrqcs || []).filter((r) => r.issueId === i.id);
+  return { ds, ns, cs, qs, n: ds.length + cs.length + qs.length };
 }
 // 상태는 기록 · 연결에서 자동: 접수 → 조사 중 (인터뷰 · 회의 · 조사 기록) → 분류 완료 (후속 건 있음) → 종결 대기 (후속 건이 다 끝남) → 종결
 function issStatus(i) {
@@ -114,6 +122,7 @@ function issOpenFollow(i) {
     ...L.ds.filter((d) => !isDone(d)).map((d) => `불량 ${defLabel(d)} — ${defStage(d).label}`),
     ...L.ns.filter((n) => ncrStatus(n) !== '종결').map((n) => `${n.no} — ${ncrStatus(n)}`),
     ...L.cs.filter(czOpen).map((c) => `${c.CaseNo} — ${c.Stage}`),
+    ...L.qs.filter((r) => !qqDone(r)).map((r) => `${r.no} — 신속대응 진행 중`),
   ];
 }
 // 이슈에 기록 한 건을 넣음 (등록 · 분류 · 종결 때 프로그램이 씀). x: { at:'YYYY-MM-DD[THH:MM]', band, who }
@@ -161,7 +170,7 @@ function renderIssue() {
   const out = (i) => {
     const k = issLinks(i);
     return (
-      [k.ds.length && `불량 ${k.ds.length}`, k.ns.length && `NCR ${k.ns.length}`, k.cs.length && `RCA ${k.cs.length}`].filter(Boolean).join(' · ') ||
+      [k.ds.length && `불량 ${k.ds.length}`, k.ns.length && `NCR ${k.ns.length}`, k.cs.length && `RCA ${k.cs.length}`, k.qs.length && `신속대응 ${k.qs.length}`].filter(Boolean).join(' · ') ||
       '<span class="muted">—</span>'
     );
   };
@@ -442,6 +451,10 @@ function issDetailHTML(i) {
       (c) =>
         `<a class="isf" onclick="czOpenCase('${c.id}')"><span class="bg warn">RCA</span><span style="flex:1">${esc(c.CaseNo)} · ${esc(c.Title || '')}</span><span class="bg inf">${esc(c.Stage)}</span></a>`,
     ),
+    ...L.qs.map(
+      (r) =>
+        `<a class="isf" onclick="qqOpen('${r.id}')"><span class="bg inf">신속대응</span><span style="flex:1">${esc(r.no)} · ${esc(qqOneLine(r.issue))}</span>${qqBadge(qqOverall(r))}</a>`,
+    ),
   ].join('');
   const of = issOpenFollow(i);
   return `<div class="card">
@@ -527,6 +540,12 @@ async function delIssue(id) {
       touch(c);
     }
   });
+  (db.qrqcs || []).forEach((r) => {
+    if (r.issueId === id) {
+      r.issueId = '';
+      touch(r);
+    }
+  });
   attDrop(ph);
   removeRec('issues', id);
   if ($('#modal').classList.contains('on')) closeModal(true);
@@ -597,6 +616,19 @@ async function issRoute(id, k) {
     toast(`${i.no} 종결`);
     return;
   }
+  if (k === 'qrqc') {
+    editQrqc(null, {
+      issueId: i.id,
+      date: date > today() ? today() : date,
+      partNo: p ? p.partNo : i.partNo || '',
+      part: p ? p.name || '' : '',
+      model: p ? p.model || '' : '',
+      line: i.loc || '',
+      issue: [i.title, i.desc].filter(Boolean).join(' — '),
+      owner: i.owner || czMe(),
+    });
+    return;
+  }
   if (k === 'rca') {
     const o = {
       Title: i.title,
@@ -640,7 +672,7 @@ async function issRoute(id, k) {
     supplierId: p ? p.supplierId || '' : '',
     model: p ? p.model || '' : '',
     qty: i.qty ?? '',
-    desc: [i.title, i.desc].filter(Boolean).join(' — '),
+    desc: [i.title, i.loc ? `위치 ${i.loc}` : '', i.desc].filter(Boolean).join(' — '),
     containment: i.contain ? i.containText || '격리 · 보류함' : '',
     owner: i.owner || czMe(),
     resp,

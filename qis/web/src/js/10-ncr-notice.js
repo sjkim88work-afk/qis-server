@@ -1,7 +1,11 @@
 /* ================= 부적합 통보서 ================= */
 async function printNotice(id) {
-  const n = db.ncrs.find((x) => x.id === id);
-  if (!n) return;
+  const n0 = db.ncrs.find((x) => x.id === id);
+  if (!n0) return;
+  // 불량 내용 서술을 양식(빈 제목 5줄) 그대로 두었으면 빈 칸으로 출력 — 빈 제목이 협력사에 나가지 않게
+  const blankTpl = (n0.defectDesc || '').trim() === descTplDefect().trim(),
+    n = blankTpl ? { ...n0, defectDesc: '' } : n0;
+  if (blankTpl) toast('불량 내용 서술이 작성 양식 그대로라 비워서 출력합니다 — NCR 창에서 내용을 쓰세요');
   const w = reportWin(),
     S = db.settings,
     sp = supById(n.supplierId),

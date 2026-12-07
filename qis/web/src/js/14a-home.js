@@ -8,7 +8,7 @@ function renderHome() {
     qqOpen = qqAll().filter((r) => !qqDone(r)),
     ncrOpen = db.ncrs.filter((n) => ncrStatus(n) !== '종결').length,
     cases = progCases(),
-    lateN = cases.filter((c) => c.late.length && c.kind !== 'insp').length,
+    lateN = cases.filter((c) => c.late.length).length, // 진행 현황 '지연'과 같은 기준 (정기검사 포함)
     defOpen = db.defects.filter((d) => !isDone(d)).length,
     invs = db.defects.filter(invOpen).length,
     rcaOpen = (db.cases || []).filter((c) => c.Status === '진행중' || c.Status === '보류').length;

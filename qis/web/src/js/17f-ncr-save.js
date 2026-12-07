@@ -190,6 +190,17 @@ function renderNcrCost() {
   const rows = COST_CATS.filter((k) => cat[k])
     .map((k) => `<tr><td>${esc(k)}</td><td class="n">${won(cat[k])} 원</td></tr>`)
     .join('');
+  // 불량별 비용 · 구상 입력 창으로 바로 (불량 관리로 돌아가지 않게)
+  const per = RO
+    ? ''
+    : `<div style="display:flex;flex-direction:column;gap:3px;margin-top:6px;font-size:13px">${ds
+        .map(
+          (d) =>
+            `<div><a class="lk" onclick="routeGo(&quot;openCost('${d.id}')&quot;)">${esc(defLabel(d))}</a> <span class="muted">${costTotal(d) ? won(costTotal(d)) + '원' : '비용 없음'}${
+              claimStatus(d) ? ' · 구상 ' + esc(claimStatus(d)) : needClaim(d) ? ' · 구상 청구 전' : ''
+            }</span></div>`,
+        )
+        .join('')}<div class="muted" style="font-size:12px">불량을 누르면 비용 · 구상 입력 창이 열립니다</div></div>`;
   box.innerHTML =
     tot || req
       ? `<div class="tw" style="max-width:420px"><table><tbody>${rows}<tr><th>합계</th><th class="n">${won(tot)} 원</th></tr>${
@@ -198,8 +209,8 @@ function renderNcrCost() {
                 os ? ` <span class="bg warn">미회수 ${won(os)}</span>` : ''
               }</td></tr>`
             : ''
-        }</tbody></table></div>`
-      : `<div class="muted" style="font-size:13px">연결된 불량 ${ds.length}건에 입력된 비용이 없습니다.</div>`;
+        }</tbody></table></div>${per}`
+      : `<div class="muted" style="font-size:13px">연결된 불량 ${ds.length}건에 입력된 비용이 없습니다.</div>${per}`;
 }
 function refreshLinks() {
   const box = $('#linkBox');
@@ -416,6 +427,7 @@ function saveNcr(id) {
   closeModal(true);
   if (state.tab !== 'ncr' && state.tab !== 'case' && !id) {
     state.tab = 'ncr';
+    state.issId = null; // 이슈에서 이어 발행했으면 NCR 목록 위에 이슈 창이 다시 뜨지 않게
   }
   render();
   toast(`${n.no} 저장됨 (상태: ${ncrStatus(n)})`);

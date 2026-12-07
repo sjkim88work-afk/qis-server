@@ -96,7 +96,8 @@ function autoEvents(d, n, lbl) {
     if (c) {
       if (c.reqDate) add(c.reqDate, `구상 청구 ${won(c.reqAmt)}원`, sl);
       if (c.agreeDate) add(c.agreeDate, `구상 합의 ${won(c.agreeAmt)}원`, sl);
-      if (c.recvDate) add(c.recvDate, `구상 회수 ${won(c.recvAmt)}원${c.method ? ' (' + c.method + ')' : ''}`, sl);
+      if (recvRows(d).length) recvRows(d).forEach((x) => x.date && add(x.date, `구상 회수 ${won(x.amt)}원${c.method ? ' (' + c.method + ')' : ''}`, sl));
+      else if (c.recvDate) add(c.recvDate, `구상 회수 ${won(c.recvAmt)}원${c.method ? ' (' + c.method + ')' : ''}`, sl);
     }
   }
   if (n) {

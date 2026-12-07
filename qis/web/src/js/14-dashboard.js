@@ -270,7 +270,7 @@ function renderDash() {
       ms.map((x) => x.slice(2).replace('-', '.')),
       [{ name: '수량', values: byM.map((a) => sum(a, 'qty')), color: '#3a4252' }],
     )}</div>
-    <div class="card"><h3>${m} 협력사별 불량 수량 (파레토)</h3>${pareto(supMap, '개')}</div>
+    <div class="card"><h3>${m} 협력사별 불량 수량 (파레토 · 귀책 무관 전체)<span class="sp"></span><button class="b s noprint" onclick="state.supFrom='${m}-01';state.supTo=monthEnd('${m}');go('sup')" title="협력사 품질을 이 달 기간으로 엶">협력사 품질</button></h3>${pareto(supMap, '개')}</div>
     <div class="card"><h3>${m} 불량유형별 건수 (파레토)</h3>${pareto(typeMap, '건')}</div>
     ${
       ds.some((d) => d.fgNo || d.fgName)

@@ -33,7 +33,7 @@ const QQ_KINDS = [
   '교육',
   '기타',
 ];
-const QQ_SYS = ['등록', '상태 변경', '종결', '다시 열기']; // 프로그램이 남긴 기록 — 수정 · 취소 불가
+const QQ_SYS = ['등록', '상태 변경', '종결', '다시 열기', '연결']; // 프로그램이 남긴 기록 — 수정 · 취소 불가
 const QQ_ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.pptx,.pptm,.ppt,.docx,.doc,.hwp,.hwpx,.txt,.zip';
 const qqAll = () => db.qrqcs || [];
 const qqById = (id) => qqAll().find((x) => x.id === id);
@@ -213,7 +213,7 @@ function qqShow(id, keep) {
     ...(RO ? [] : [{ label: '삭제', cls: 'd', fn: () => delQrqc(id) }]),
     ...(pos > 0 ? [{ label: '▲ 이전', left: true, fn: () => qqGo(ord[pos - 1]) }] : []),
     ...(pos >= 0 && pos < ord.length - 1 ? [{ label: '▼ 다음', left: true, fn: () => qqGo(ord[pos + 1]) }] : []),
-    ...(RO ? [] : [{ label: '기본 정보 수정', fn: () => editQrqc(id) }]),
+    ...(RO ? [] : [{ label: '불량 등록', fn: () => qqToDefect(id) }, { label: '기본 정보 수정', fn: () => editQrqc(id) }]),
     { label: '닫기', fn: closeModal },
     ...(RO ? [] : [{ label: '저장', cls: 'p', fn: () => qqSaveAll(id) }]),
   ]);
@@ -307,6 +307,7 @@ function qqDetailHTML(r) {
       ${kv('주관부서 · 담당', esc([r.dept, r.owner].filter(Boolean).join(' · ') || '-'), '')}
       ${kv('완료일자', r.ac ? `<span style="color:var(--ok)">${esc(r.ac)} 완료</span>` : `예상 ${esc(r.fc || '-')}`, r.cc ? '고객 ' + esc(r.cc) : '')}
       ${iss ? kv('관련 이슈', `<a class="lk" onclick="issOpen('${iss.id}')">${esc(iss.no)}</a>`, esc(iss.title || '')) : ''}
+      ${qqDefs(r).length ? kv('불량', qqDefs(r).map((d) => `<a class="lk" onclick="editDefect('${d.id}')">${esc(defLabel(d))}</a>`).join('<br>'), '') : ''}
     </div>
     ${r.issue ? `<div style="background:var(--mut);border-radius:6px;padding:10px 12px;margin-top:12px;line-height:1.6"><span class="muted" style="font-size:12px">문제내용</span><br>${nl(r.issue)}</div>` : ''}
     ${r.action ? `<div style="border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-top:8px;line-height:1.6"><span class="muted" style="font-size:12px">조치사항</span><br>${nl(r.action)}</div>` : ''}
@@ -611,6 +612,11 @@ function saveQrqc(id) {
   } else {
     r = qqNorm({ id: uid(), no: genDocNo('qrqc', o.date).no, ...o, crit: {}, logs: [], createdAt: now() });
     qqLog(r, '등록', `발견 ${o.date} · ${o.line} · ${qqOneLine(o.issue)}`);
+    const iss = o.issueId && issById(o.issueId);
+    if (iss) {
+      issLog(iss, '분류', `신속대응 등록 — ${r.no}`);
+      touch(iss);
+    }
     if (o.ac) qqLog(r, '종결', `실제 완료일자 ${o.ac}`);
     db.qrqcs.push(r);
   }
@@ -709,4 +715,42 @@ function qqDashItems() {
       );
     });
   return L.join('');
+}
+
+// 신속대응 → 불량 등록 (품번 · 현상 · 봉쇄 내용을 채움). 저장되면 qqAfterDefect 가 서로 연결. 관련 이슈가 있으면 이슈에도 연결
+let qqPend = null;
+const qqDefs = (r) => db.defects.filter((d) => d.qrqcId === r.id || (r.defectIds || []).includes(d.id));
+function qqToDefect(id) {
+  const r = qqById(id);
+  if (!r) return;
+  const p = partByNo(r.partNo || ''),
+    S = db.settings,
+    cont = qqC(r, 'cont');
+  editDefect(null, null, {
+    date: r.date,
+    source: S.sources.find((x) => /공정|라인|조립/.test(x)) || S.sources[0],
+    partNo: r.partNo || '',
+    partName: r.part || (p ? p.name || '' : ''),
+    supplierId: p ? p.supplierId || '' : '',
+    model: r.model || (p ? p.model || '' : ''),
+    desc: [r.issue, r.line ? `발견 장소 ${r.line}` : ''].filter(Boolean).join(' — '),
+    containment: cont.note || '',
+    owner: r.owner || czMe(),
+    resp: '미정',
+  });
+  qqPend = { id };
+  if (r.issueId && issById(r.issueId)) issPend = { iid: r.issueId, route: 'defect' };
+}
+function qqAfterDefect(d) {
+  const ip = qqPend;
+  qqPend = null;
+  const r = ip && qqById(ip.id);
+  if (!r) return '';
+  d.qrqcId = r.id;
+  r.defectIds = [...new Set([...(r.defectIds || []), d.id])];
+  qqLog(r, '연결', `불량 등록 — ${defLabel(d)}`);
+  touch(r);
+  touch(d);
+  save();
+  return `신속대응 ${r.no}`;
 }

@@ -9,18 +9,20 @@ function editNcr(id, preset, mode) {
   } // FAR 은 FAR 화면이 원본 — NCR 창에는 읽기 전용 요약만
   if (!id && !(n.defectDesc || '').trim() && (n.basis || '불량') === '불량')
     n.defectDesc = descTplDefect(); // 새 NCR: 불량 내용 서술에 작성 양식(제목 5줄)을 기본으로
-  curStock = (n.stock && n.stock.length ? n.stock : STOCK_DEF.map((l) => ({ loc: l }))).map((r) => ({
+  // 봉쇄 표 (공통 부품). NCR 의 표가 비어 있으면 연결된 불량의 표를 가져옴 — 표는 한 건에 한 개
+  const ctSeed =
+    n.contain && n.contain.length ? null : curLinks.map((i) => db.defects.find((x) => x.id === i)).find((x) => x && ctClean(x.contain).length);
+  // 재고 현황이 비어 있으면 봉쇄 표의 위치 · 대상 · 불량 수량으로 채움 (같은 내용을 두 번 쓰지 않게)
+  const ctRows = ctClean(ctSeed ? ctSeed.contain : n.contain);
+  curStock = (
+    n.stock && n.stock.length ? n.stock : ctRows.length ? ctRows.map((r) => ({ loc: r.loc, stocked: r.target, ng: r.ng })) : STOCK_DEF.map((l) => ({ loc: l }))
+  ).map((r) => ({
     loc: r.loc || '',
     stocked: r.stocked ?? r.qty ?? '',
     ng: r.ng ?? '',
   }));
   curExcl = new Set(n.photoExcl || []);
-  {
-    // 봉쇄 표 (공통 부품). NCR 의 표가 비어 있으면 연결된 불량의 표를 가져옴 — 표는 한 건에 한 개
-    const seed =
-      n.contain && n.contain.length ? null : curLinks.map((i) => db.defects.find((x) => x.id === i)).find((x) => x && ctClean(x.contain).length);
-    ctInit(seed ? seed.contain : n.contain, CONTAIN_DEF, 'ncr');
-  }
+  ctInit(ctSeed ? ctSeed.contain : n.contain, CONTAIN_DEF, 'ncr');
   vfLotsInit(n);
   curEvals = JSON.parse(JSON.stringify(n.evals || []));
   curEvIdx = Math.max(0, curEvals.length - 1);

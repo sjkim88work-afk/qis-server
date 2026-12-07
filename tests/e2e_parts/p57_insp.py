@@ -66,6 +66,21 @@ def run(c):
     ok(w["impact"] == 4 and w["pend"] == "t-insp", f"정기검사 중금속 불합격 → 불량 심각도 영향도 4 · 검사 연결 대기 ({w})")
     ok(w.get("st", "종결 대기") == "종결 대기" and w.get("dash", True) and w.get("wait", True), f"후속 건이 다 끝난 이슈 → 종결 대기 · 할 일에 표시 ({w})")
     ok(w["pf"] == "1|false|||", f"대시보드 지연 → 진행 현황의 남은 필터를 풀고 지연만 ({w['pf']})")
+    # 업무 흐름 점검 2차: 회수 나눠 받기 · 신속대응 ↔ 이슈 · 불량
+    v = A.evaluate("""async () => {const o={};
+      const d={claim:{recvs:[{date:'2026-01-05',amt:100},{date:'2026-02-03',amt:50}]}};o.recv=[recvIn(d,'2026-01'),recvIn(d,'2026-02')].join();
+      curClaim={reqAmt:200,recvs:[{date:'',amt:'30'},{date:'2026-01-01',amt:'20'},{date:'2026-01-02',amt:''}]};const c=claimOut();o.out=[c.recvAmt,c.recvs.length,c.recvs[0].date===today(),c.recvDate].join();curClaim={};
+      const i={id:'t-i2',no:'ISS-T2',title:'t',defectIds:[],logs:[]};db.issues.push(i);
+      const r={id:'t-qq',no:'QQ-T',date:today(),partNo:'QP-10299',part:'부품',issue:'문제',line:'L1',issueId:'t-i2',crit:{},logs:[]};db.qrqcs.push(r);
+      o.links=issLinks(i).qs.length;o.st=issStatus(i);
+      qqToDefect('t-qq');await window.__settle(150);o.form=document.querySelector('#mf [name=partNo]').value;o.pend=(qqPend||{}).id+'|'+(issPend||{}).iid;
+      mfDirty=false;closeModal(true);qqPend={id:'t-qq'};const fd={id:'t-d',date:today(),partNo:'QP-10299'};o.lab=qqAfterDefect(fd);o.linked=fd.qrqcId==='t-qq'&&r.defectIds.includes('t-d');
+      issPend=null;db.qrqcs=db.qrqcs.filter(x=>x!==r);db.issues=db.issues.filter(x=>x!==i);go('home');return o}""")
+    ok(v["recv"] == "100,50", f"회수 나눠 받기 → 받은 달마다 COPQ 회수 ({v['recv']})")
+    ok(v["out"].startswith("50,2,true,"), f"회수 줄: 빈 금액 줄은 빼고 · 날짜 비우면 오늘 · 합계 저장 ({v['out']})")
+    ok(v["links"] == 1 and v["st"] == "분류 완료", f"이슈에 이어진 신속대응 → 후속 건 · 진행 중이면 분류 완료 ({v})")
+    ok(v["form"] == "QP-10299" and v["pend"] == "t-qq|t-i2", f"신속대응 → 불량 등록 창 (품번 채움 · 신속대응 · 이슈 연결 대기) ({v['pend']})")
+    ok(v["lab"] == "신속대응 QQ-T" and v["linked"], "불량 저장 → 신속대응과 서로 연결")
     # 정리: 검사 기록 · 불량 · 주기를 지워 다른 시험에 영향 없게
     A.evaluate("""async () => {window.askConfirm=async()=>true;const d=db.defects.find(x=>x.source==='정기검사');if(d){removeRec('defects',d.id)}
       inspAll().slice().forEach(r=>removeRec('inspections',r.id));const p=partByNo('QP-10299');p.inspCycle='';touch(p);save();go('home')}""")
