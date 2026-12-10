@@ -45,6 +45,15 @@ def run(c):
     r = A.evaluate("""()=>{const w=document.querySelector('#ntab .tw');w.style.width='620px';w.scrollLeft=0;const td=w.querySelector('tbody tr td:last-child').getBoundingClientRect(),c=w.getBoundingClientRect(),b=w.querySelector('tbody tr td:last-child button').getBoundingClientRect();
       const o={over:w.scrollWidth-w.clientWidth,in:td.right<=c.right+1&&td.left>=c.left,btn:b.right<=c.right+1&&b.left>=c.left};w.style.width='';return o}""")
     ok(r["over"] > 100 and r["in"] and r["btn"], f"표가 가로로 넘쳐도({r['over']}px) 단계 단추가 화면 안에 있음")
+    # 표 열 너비 조절: 머리글 오른쪽 경계를 끌면 열이 넓어지고 기억됨 · 정렬은 바뀌지 않음 · 두 번 누르면 원래대로
+    r = A.evaluate("""async()=>{localStorage.removeItem('qis_colw');const th=document.querySelector('#ntab thead th:nth-child(3)'),b=th.getBoundingClientRect(),y=b.top+5,x=b.right-2,k0=JSON.stringify(msState.ncr||{});
+      const ev=(t,el,cx)=>el.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,clientX:cx,clientY:y}));
+      ev('mousedown',th,x);ev('mousemove',document,x+80);ev('mouseup',document,x+80);ev('click',th,x+80);
+      const t2=document.querySelector('#ntab thead th:nth-child(3)'),w=t2.getBoundingClientRect().width,saved=Object.keys(JSON.parse(localStorage.getItem('qis_colw')||'{}')).length;
+      const sortSame=JSON.stringify(msState.ncr||{})===k0;$('#ntab').innerHTML=ncrTable();await new Promise(r=>setTimeout(r,30));const kept=document.querySelector('#ntab thead th:nth-child(3)').getBoundingClientRect().width;
+      const t3=document.querySelector('#ntab thead th:nth-child(3)'),b3=t3.getBoundingClientRect();t3.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:b3.right-2,clientY:b3.top+5}));
+      return {grow:w-b.width,saved,sortSame,kept:Math.abs(kept-w)<2,reset:!localStorage.getItem('qis_colw')||localStorage.getItem('qis_colw')==='{}'}}""")
+    ok(r["grow"] > 60 and r["saved"] == 1 and r["sortSame"] and r["kept"] and r["reset"], f"표 열 너비: 끌어서 넓힘 · 다시 그려도 유지 · 정렬 안 바뀜 · 두 번 누르면 원래대로 ({r})")
     A.evaluate("()=>{state.nf.status='open';go('dash')}")
     # 좁은 창: 요약 칸은 작은 숫자 유지 · 단추 칸은 고정하지 않음
     A.set_viewport_size({"width": 390, "height": 800}); settle(A, 500)

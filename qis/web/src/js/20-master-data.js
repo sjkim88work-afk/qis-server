@@ -162,7 +162,7 @@ function msPartTable() {
   );
   L = msSort(L, msState.part, PART_G);
   return `<div class="muted" style="font-size:12px;margin-bottom:6px">${L.length}/${db.parts.length}개</div><div class="tw"><table class="mst">
-    <colgroup><col style="width:150px"><col><col style="width:120px"><col style="width:96px"><col style="width:220px"><col style="width:120px">${
+    <colgroup><col style="width:150px"><col style="width:240px"><col><col style="width:96px"><col style="width:220px"><col style="width:120px">${
       hasBom ? '<col style="width:104px">' : ''
     }<col style="width:106px"></colgroup><thead>
     <tr>${sth('part', 'partNo', '품번')}${sth('part', 'name', '품명')}${sth('part', 'model', '차종')}${sth('part', 'supCode', '협력사 코드')}${sth('part', 'sup', '협력사명')}${sth(

@@ -242,3 +242,6 @@ table.ctb select,table.sdt select{height:30px}
 table.ctro td{padding:5px 8px}
 table.sdt{margin-top:4px}
 table.sdt td:first-child{white-space:nowrap}
+/* 표 열 너비 조절 손잡이 (29-col-resize.js) — 머리글 오른쪽 경계 */
+body:not(.mob) .tw thead th:not(:last-child)::after{content:'';position:absolute;top:0;right:0;width:6px;height:100%;cursor:col-resize}
+body:not(.mob) .tw thead th:not(:last-child):hover::after{border-right:2px solid #b9c2d0}
