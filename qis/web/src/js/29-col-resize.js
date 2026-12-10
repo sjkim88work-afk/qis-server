@@ -1,5 +1,5 @@
 // ── 표 열 너비 조절 — 목록 표(.tw) 머리글의 오른쪽 경계를 끌면 그 열 너비가 바뀜, 두 번 누르면 원래대로 ──
-// 화면 · 머리글 이름별로 이 브라우저에 기억 (shortcut: 열 이름이 바뀌면 기억한 너비는 버려짐 — 문제되면 표마다 id 를 둘 것)
+// 화면 · 머리글 이름별로 이 브라우저에 기억 · 두 번 누르면 그 표 전체가 원래 너비로 (shortcut: 열 이름이 바뀌면 기억한 너비는 버려짐 — 문제되면 표마다 id 를 둘 것)
 const COLW_KEY = 'qis_colw';
 const colwAll = () => {
   try {
@@ -20,21 +20,30 @@ function colwCols(t) {
   return [...g.children];
 }
 function colwApply() {
+  if (document.body.classList.contains('mob')) return;
   const W = colwAll();
   document.querySelectorAll('.tw table').forEach((t) => {
     const w = t.tHead && t.tHead.rows.length && W[colwKey(t)];
-    if (!w) return;
-    const cs = colwCols(t);
-    Object.entries(w).forEach(([i, px]) => cs[i] && (cs[i].style.width = px + 'px'));
+    if (w) colwSet(t, w);
   });
 }
-function colwSave(t, i, px) {
-  const W = colwAll(),
-    k = colwKey(t);
-  if (px == null) {
-    if (W[k]) delete W[k][i];
-    if (W[k] && !Object.keys(W[k]).length) delete W[k];
-  } else (W[k] = W[k] || {})[i] = px;
+// 열 너비를 모두 px 로 고정 — 자동 너비 표는 한 열만 넓혀도 다른 열과 나눠 가져 거의 안 넓어지므로
+function colwSet(t, w) {
+  const cs = colwCols(t);
+  let sum = 0;
+  cs.forEach((c, i) => {
+    const px = w[i] || Math.round(t.tHead.rows[0].cells[i].getBoundingClientRect().width);
+    if (c.style.width !== px + 'px') c.style.width = px + 'px';
+    sum += px;
+  });
+  t.style.tableLayout = 'fixed';
+  t.style.width = t.style.minWidth = sum + 'px';
+}
+const colwNow = (t) => Object.fromEntries([...t.tHead.rows[0].cells].map((c, i) => [i, Math.round(c.getBoundingClientRect().width)]));
+function colwSave(t, w) {
+  const W = colwAll();
+  if (w) W[colwKey(t)] = w;
+  else delete W[colwKey(t)];
   try {
     localStorage.setItem(COLW_KEY, JSON.stringify(W));
   } catch (e) {}
@@ -53,21 +62,24 @@ document.addEventListener(
     e.preventDefault();
     e.stopPropagation();
     const t = th.closest('table'),
-      col = colwCols(t)[th.cellIndex];
-    colwDrag = { t, i: th.cellIndex, col, x: e.clientX, w: th.getBoundingClientRect().width, moved: false };
+      w = colwNow(t);
+    colwSet(t, w);
+    colwDrag = { t, i: th.cellIndex, w, x: e.clientX, w0: w[th.cellIndex], moved: false };
   },
   true,
 );
 document.addEventListener('mousemove', (e) => {
   if (!colwDrag) return;
-  colwDrag.moved = true;
-  colwDrag.col.style.width = Math.max(40, Math.round(colwDrag.w + e.clientX - colwDrag.x)) + 'px';
+  const d = colwDrag;
+  d.moved = true;
+  d.w[d.i] = Math.max(40, Math.round(d.w0 + e.clientX - d.x));
+  colwSet(d.t, d.w);
 });
 document.addEventListener('mouseup', () => {
   if (!colwDrag) return;
   const d = colwDrag;
   colwDrag = null;
-  if (d.moved) colwSave(d.t, d.i, parseInt(d.col.style.width));
+  if (d.moved) colwSave(d.t, d.w);
   colwUp = Date.now();
 });
 // 끌기를 끝낸 자리의 click 이 정렬로 이어지지 않게
@@ -79,7 +91,7 @@ document.addEventListener(
     const th = colwEdge(e);
     if (!th) return;
     e.stopPropagation();
-    colwSave(th.closest('table'), th.cellIndex, null);
+    colwSave(th.closest('table'), null);
     render();
   },
   true,
