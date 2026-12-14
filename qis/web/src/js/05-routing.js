@@ -49,6 +49,7 @@ const TABS = [
   ['insp', '정기검사'],
   ['sup', '협력사 품질'],
   ['copq', 'COPQ'],
+  ['kpi', 'KPI'],
   ['master', '기준정보'],
   ['data', '설정 · 백업'],
 ];
@@ -66,7 +67,7 @@ const state = {
   copqYear: today().slice(0, 4),
 };
 // 보이는 화면: 공유본은 협력사 품질 · 기준정보 · 설정을 숨김
-const RO_TABS = SHARE ? ['home', 'issue', 'qrqc', 'dash', 'prog', 'defect', 'ncr', 'case', 'insp', 'copq'] : TABS.map((t) => t[0]);
+const RO_TABS = SHARE ? ['home', 'issue', 'qrqc', 'dash', 'prog', 'defect', 'ncr', 'case', 'insp', 'copq', 'kpi'] : TABS.map((t) => t[0]);
 function go(t) {
   // FAR 는 불량 관리 안의 보기 ‘귀책 조사 중’ — go('inv') 는 그 보기를 엶 (예전 메뉴 이름을 쓰는 곳과 맞춤)
   if (t === 'inv') {

@@ -1,0 +1,5 @@
+/* KPI 관리 (js/19a-kpi.js) */
+.kpisel .kpi.on{box-shadow:0 0 0 2px var(--pri) inset}
+.kpit .kok{color:var(--ok);font-weight:600}.kpit .kbad{color:var(--bad);font-weight:600}
+.fg.kpim{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:700px){.fg.kpim{grid-template-columns:repeat(3,minmax(0,1fr))}}

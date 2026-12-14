@@ -248,6 +248,7 @@ function defaultDB() {
       escCount: 2,
       ppmScar: 1000,
       ppmScarMonths: 3,
+      kpi: {}, // KPI 관리: {targets: {연도: {KPI 키: 목표}}, custom: [직접 입력 KPI], vals: {KPI 키: {'YYYY-MM': 값}}} (19a-kpi.js)
       impactMap: {
         치수: 3,
         '외관(스크래치)': 1,
