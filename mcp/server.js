@@ -257,7 +257,7 @@ async function handle(msg) {
       return ok(id, {
         protocolVersion: (params && params.protocolVersion) || '2025-06-18',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'qis', title: 'QIS 품질정보시스템', version: VERSION },
+        serverInfo: { name: 'qis', title: 'QIS', version: VERSION },
         instructions: 'QIS(품질정보시스템)의 불량 · NCR · PPM 을 읽기 전용으로 조회한다. 주간 회의 자료는 qis_weekly_summary 를 쓴다.',
       });
     case 'ping':
