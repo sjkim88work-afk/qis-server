@@ -77,6 +77,7 @@ python -m qis set 항목 값                 설정 바꾸기 (예: set port 809
 - [업무 규칙](docs/업무_규칙.md): 저장 전에 확인하는 규칙
 - [관계형 표](docs/관계형_표.md): 협력사 · 부품 · 불량 · NCR · 입고 표와 PPM 보기
 - [조회 API](docs/API_v1.md): 같은 PC의 엑셀 · Power BI가 읽는 `/api/v1`
+- [Claude 연동 (MCP)](docs/MCP_연동.md): Claude 데스크톱 앱이 QIS를 읽는 확장 `QIS.mcpb`
 - [PostgreSQL](docs/PostgreSQL_사내서버.md): SQLite에서 옮기기 · 백업 · 복원
 
 ## 개발 · 시험

@@ -1,0 +1,40 @@
+{
+  "manifest_version": "0.2",
+  "name": "qis",
+  "display_name": "QIS 품질정보시스템",
+  "version": "1.0.0",
+  "description": "QIS의 불량 · NCR · PPM을 Claude에서 읽기 전용으로 조회합니다. 주간 품질 회의 자료에 씁니다.",
+  "long_description": "이 PC에서 켜져 있는 QIS 프로그램의 조회 API(/api/v1)를 읽습니다. 저장은 하지 않습니다. QIS 프로그램이 켜져 있어야 합니다.",
+  "author": { "name": "QIS" },
+  "server": {
+    "type": "node",
+    "entry_point": "server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server.js"],
+      "env": { "QIS_URL": "${user_config.qis_url}" }
+    }
+  },
+  "tools": [
+    { "name": "qis_status", "description": "QIS가 켜져 있는지 확인" },
+    { "name": "qis_weekly_summary", "description": "주간 품질 회의 요약 (불량 · PPM · NCR)" },
+    { "name": "qis_defects", "description": "불량 목록" },
+    { "name": "qis_ncrs", "description": "NCR 목록" },
+    { "name": "qis_ncr", "description": "NCR 한 건 상세" },
+    { "name": "qis_supplier_ppm", "description": "협력사 · 월별 PPM" },
+    { "name": "qis_suppliers", "description": "협력사 목록" }
+  ],
+  "user_config": {
+    "qis_url": {
+      "type": "string",
+      "title": "QIS 주소",
+      "description": "QIS 프로그램의 주소입니다. 설정에서 포트를 바꾸지 않았다면 그대로 둡니다.",
+      "default": "http://127.0.0.1:8080",
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32", "darwin"],
+    "runtimes": { "node": ">=16.0.0" }
+  }
+}
