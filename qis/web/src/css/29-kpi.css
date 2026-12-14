@@ -1,5 +1,9 @@
 /* KPI 관리 (js/19a-kpi.js) */
 .kpisel .kpi.on{box-shadow:0 0 0 2px var(--pri) inset}
 .kpit .kok{color:var(--ok);font-weight:600}.kpit .kbad{color:var(--bad);font-weight:600}
-.fg.kpim{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media (max-width:700px){.fg.kpim{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kpit .kcum{font-size:11px;color:var(--sub);white-space:nowrap;margin-top:2px}
+.kpit .kcum.kok,.kpit .kcum.kbad{font-weight:500}
+.kpit tr.ksel>td:not(.kgrp){background:#f3f8f8}
+.kpit td.kgrp{font-weight:600;vertical-align:middle;text-align:center;background:#f7f8fa}
+.fg.kpim{grid-template-columns:repeat(6,minmax(0,1fr))}.fg.kpiq{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:700px){.fg.kpim{grid-template-columns:repeat(3,minmax(0,1fr))}.fg.kpiq{grid-template-columns:repeat(2,minmax(0,1fr))}}
