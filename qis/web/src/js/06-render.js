@@ -78,6 +78,7 @@ function renderInner() {
       ncr: renderNcr,
       sup: renderSup,
       copq: renderCopq,
+      kpi: renderKpi,
       master: renderMaster,
       data: renderData,
     }[state.tab] || ((state.tab = 'home'), renderHome);
