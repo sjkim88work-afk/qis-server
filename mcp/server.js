@@ -5,7 +5,7 @@
  *  · 외부 패키지 없음. Claude 데스크톱 앱에 들어 있는 Node 로 돈다 (확장 파일 QIS.mcpb).
  *  · 읽기만 한다. QIS 의 /api/v1 (GET) 만 부른다. 저장은 QIS 화면으로만.
  *  · QIS 주소: 환경변수 QIS_URL (기본 http://127.0.0.1:8080). QIS 프로그램이 켜져 있어야 한다.
- *  · 전송: stdio, 줄 단위 JSON-RPC 2.0 (MCP).
+ *  · 전송: stdio, 줄 단위 JSON-RPC 2.0 (MCP). 시작 확인은 stderr 의 "[qis-mcp] … 시작" 한 줄.
  *  · 설명: docs/MCP_연동.md · 시험: tests/test_mcp.py
  */
 'use strict';
@@ -13,7 +13,8 @@
 const http = require('http');
 const readline = require('readline');
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
+const PROTOCOLS = ['2025-06-18', '2025-11-25', '2025-03-26', '2024-11-05'];
 const BASE = (process.env.QIS_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
 const TIMEOUT_MS = Number(process.env.QIS_TIMEOUT_MS || 15000);
 
@@ -255,7 +256,7 @@ async function handle(msg) {
   switch (method) {
     case 'initialize':
       return ok(id, {
-        protocolVersion: (params && params.protocolVersion) || '2025-06-18',
+        protocolVersion: PROTOCOLS.includes(params && params.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'qis', title: 'QIS', version: VERSION },
         instructions: 'QIS(품질정보시스템)의 불량 · NCR · PPM 을 읽기 전용으로 조회한다. 주간 회의 자료는 qis_weekly_summary 를 쓴다.',
@@ -283,15 +284,23 @@ async function handle(msg) {
   }
 }
 
-if (require.main === module) {
-  const rl = readline.createInterface({ input: process.stdin, terminal: false });
+// 실행 방식과 상관없이 시작한다. Claude 데스크톱 앱의 내장 Node 는 이 파일을 다른 시작 파일에서
+// 불러오므로 require.main 검사에 기대면 아무 응답도 하지 않는다. 시험에서 함수만 쓸 때는 QIS_MCP_LIB=1.
+function start() {
+  process.stdin.setEncoding('utf8');
+  const rl = readline.createInterface({ input: process.stdin, terminal: false, crlfDelay: Infinity });
+  const one = (msg) => Promise.resolve(handle(msg)).catch((e) => msg && msg.id != null && fail(msg.id, -32603, String(e && e.message)));
   rl.on('line', (line) => {
-    if (!line.trim()) return;
+    line = line.replace(/^\uFEFF/, '').trim();
+    if (!line) return;
     let msg;
     try { msg = JSON.parse(line); } catch { return fail(null, -32700, 'JSON 형식 오류'); }
-    Promise.resolve(handle(msg)).catch((e) => msg.id != null && fail(msg.id, -32603, String(e && e.message)));
+    if (Array.isArray(msg)) msg.forEach(one); else one(msg);
   });
   rl.on('close', () => process.exit(0));
+  process.stderr.write(`[qis-mcp] v${VERSION} 시작 · QIS 주소 ${BASE}\n`);
 }
+
+if (process.env.QIS_MCP_LIB !== '1') start();
 
 module.exports = { handle, weeklySummary, ncrStage, TOOLS };

@@ -147,6 +147,27 @@ def test_bad_input(mcp):
     assert r["isError"] and r["structuredContent"]["error"] == "invalid"
 
 
+def test_started_from_wrapper(qis_url, tmp_path):
+    """Claude 앱처럼 다른 시작 파일이 require 로 불러와도 응답해야 한다 (require.main 이 이 파일이 아님)."""
+    w = tmp_path / "wrapper.js"
+    w.write_text(f"require({json.dumps(str(ROOT / 'mcp/server.js'))});", encoding="utf-8")
+    p = subprocess.Popen([NODE, str(w)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={"PATH": "", "QIS_URL": qis_url},
+                         text=True, encoding="utf-8")
+    try:
+        p.stdin.write("\ufeff" + json.dumps({"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                                              "params": {"protocolVersion": "2099-01-01"}}) + "\r\n")
+        p.stdin.write(json.dumps([{"jsonrpc": "2.0", "method": "notifications/initialized"},
+                                  {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}]) + "\n")
+        p.stdin.flush()
+        r0 = json.loads(p.stdout.readline())
+        assert r0["id"] == 0 and r0["result"]["protocolVersion"] == "2025-06-18"
+        r1 = json.loads(p.stdout.readline())
+        assert r1["id"] == 1 and len(r1["result"]["tools"]) == 7
+    finally:
+        p.stdin.close()
+        p.wait(5)
+
+
 def test_offline():
     m = Mcp(f"http://127.0.0.1:{_free_port()}")
     try:
@@ -169,7 +190,8 @@ def test_ncr_stage_rules():
     js = ("const {ncrStage}=require(process.argv[1]);const t=new Date(2026,11,14);"
           "console.log(JSON.stringify([{},{due_date:'2026-12-01'},{reply_date:'x'},{reply_date:'x',validity:'적정',verify_due:'2026-12-20'},"
           "{reply_date:'x',validity:'적정',verify_due:'2026-12-01'},{verify_result:'유효'}].map(n=>ncrStage(n,t))))")
-    out = json.loads(subprocess.check_output([NODE, "-e", js, str(ROOT / "mcp/server.js")], text=True))
+    out = json.loads(subprocess.check_output([NODE, "-e", js, str(ROOT / "mcp/server.js")], text=True,
+                                          env={"PATH": "", "QIS_MCP_LIB": "1"}))
     assert [(o["stage"], o["overdue"]) for o in out] == [
         ("대책서 대기", False), ("대책서 대기", True), ("대책 검토", False),
         ("유효성 검증", False), ("유효성 검증", True), ("종결", False)]

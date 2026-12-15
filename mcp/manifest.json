@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "qis",
   "display_name": "QIS",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "QIS의 불량 · NCR · PPM을 Claude에서 읽기 전용으로 조회합니다. 주간 품질 회의 자료에 씁니다.",
   "long_description": "이 PC에서 켜져 있는 QIS 프로그램의 조회 API(/api/v1)를 읽습니다. 저장은 하지 않습니다. QIS 프로그램이 켜져 있어야 합니다.",
   "author": { "name": "QIS" },
